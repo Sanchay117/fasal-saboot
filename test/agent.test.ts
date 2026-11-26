@@ -133,6 +133,27 @@ describe("the notice in Hindi and Marathi", () => {
     expect(n.hindi).toContain("26 सितंबर 2025");
   });
 
+  it("only calls a check independent when the seller names a different source", async () => {
+    const named = fakeTelegraph([{ id: "A", rain: 36.9, source: "Open-Meteo (historical archive)" }]);
+    const a = await gatherEvidence(
+      { ...CLAIM, peril: "cloudburst" },
+      { telegraph: named.client, reference: reference({ "2025-09-26": 38.44 }), now: NOW },
+    );
+    expect(a.checks[0]!.independent).toBe(true);
+    expect(a.verdict.text).toContain("passed an independent cross-check");
+
+    const unnamed = fakeTelegraph([{ id: "B", rain: 0, source: "" }]);
+    const b = await gatherEvidence(
+      { ...CLAIM, peril: "cloudburst" },
+      { telegraph: unnamed.client, reference: reference({ "2025-09-26": 0 }, "Open-Meteo"), now: NOW },
+    );
+    expect(b.checks[0]!.status).toBe("agrees");
+    expect(b.checks[0]!.independent).toBe(false);
+    expect(b.checks[0]!.summary).toContain("may not be an independent check");
+    expect(b.verdict.text).not.toContain("independent cross-check");
+    expect(b.verdict.text).toContain("matched the free reference");
+  });
+
   it("reports two different light-rain figures as such, not as a match", async () => {
     const { client } = fakeTelegraph([{ id: "A", rain: 0.2 }]);
     const file = await gatherEvidence(

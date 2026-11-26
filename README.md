@@ -75,3 +75,7 @@ TypeScript. `lib/agent.ts` decides what to buy and cross-checks it, `lib/telegra
 ## Deploy (Vercel)
 
 `vercel.json` bundles the server into `api/_server.mjs` at build time and serves `public/`. Set one environment variable, `EVM_PRIVATE_KEY`, to a testnet-only key. Optional: `RUNS_PER_IP_PER_HOUR` (default 6) and `RUNS_PER_DAY` (default 150). Without a key the page runs as a dry run.
+
+## Videos
+
+`video/` makes the demo and social videos with your installed Chrome; no ffmpeg needed. `npm run video:capture -- flood` (and `dry`) records the live page at phone size, making real testnet purchases. `npm run video:render -- x` or `-- demo` draws the motion graphics on a canvas, composites that footage, and encodes H.264 MP4 to `video/out/`. `npm run video:check -- demo 5,30,60` decodes the finished file, saves frames, and prints the audio's loudness over time. Narration is optional: put the lines in `video/narration-demo.json`, then run `node video/tts.mjs demo` with `DEEPGRAM_KEY` set (or `DEEPGRAM_ENV_FILE` pointing at a `.env` that has it); the renderer places each line at its moment and stretches scenes to fit.

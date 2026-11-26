@@ -317,6 +317,7 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
     let referenceRainMm: number | null | undefined;
     let referenceSource: string | undefined;
     let agreement: "close" | "both_light" | "differ" | undefined;
+    let independent: boolean | undefined;
 
     if (p.kind === "rain" && p.date) {
       rainMm = readNumber(answer, "precipitation_mm");
@@ -339,11 +340,14 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
           `is the same data, so it could not be checked independently.`;
       } else if ((agreement = compareRain(rainMm, referenceRainMm)) !== "differ") {
         status = "agrees";
+        // Independent only when the seller names its source and it isn't the reference's.
+        independent = sellerFamily !== null && sellerFamily !== sourceFamily(ref?.source);
         summary =
-          agreement === "close"
+          (agreement === "close"
             ? `${rainMm} mm of rain on ${formatDate(p.date)}${from}. ${ref!.source} says ${referenceRainMm} mm, so the two agree.`
             : `${rainMm} mm of rain on ${formatDate(p.date)}${from}. ${ref!.source} says ${referenceRainMm} mm. ` +
-              `The figures differ, but both are light rain or less, so they tell the same story for the claim.`;
+              `The figures differ, but both are light rain or less, so they tell the same story for the claim.`) +
+          (independent ? "" : ` The seller didn't say where its data comes from, so this may not be an independent check.`);
       } else {
         agreement = undefined;
         status = "contradicted";
@@ -380,6 +384,7 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
       sellerSource: answer.source,
       referenceSource,
       agreement: agreement === "differ" ? undefined : agreement,
+      independent,
       costUsd: answer.costUsd,
       signalHash: answer.signalHash,
       receiptHash: answer.receipt?.receipt_hash,
@@ -457,7 +462,9 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
         accepted,
         checks.some((c) => c.status === "same_source")
           ? "Paid records (not all could be checked independently)"
-          : "Paid records that passed an independent cross-check",
+          : checks.every((c) => c.status !== "agrees" || c.independent)
+            ? "Paid records that passed an independent cross-check"
+            : "Paid records that matched the free reference",
       )
     : dryRun
       ? verdictFor(input.peril, fromReference, "Free reference records (nothing was bought)")

@@ -7,3 +7,6 @@ dist
 .vercel
 .next
 api/_server.mjs
+video/footage/
+video/out/
+video/audio/

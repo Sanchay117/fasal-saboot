@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Fasal Saboot video renderer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Devanagari:wght@400;500&family=Tiro+Devanagari+Hindi&display=block">
+  <style>html, body { margin: 0; background: #0f0d0b; } canvas { display: block; }</style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <script type="module">
+    import { Muxer, ArrayBufferTarget } from "/lib/mp4-muxer.mjs";
+    import { loadFonts } from "./engine.js";
+
+    const comps = { x: () => import("./comp-x.js"), demo: () => import("./comp-demo.js") };
+    const canvas = document.getElementById("c");
+
+    async function setup(name) {
+      const mod = await comps[name]();
+      await loadFonts();
+      const comp = await mod.create();
+      canvas.width = comp.width;
+      canvas.height = comp.height;
+      return { comp, ctx: canvas.getContext("2d") };
+    }
+
+    // Scene times and where each narration line lands, for checking the timing.
+    window.plan = async (name) => {
+      const { comp } = await setup(name);
+      return { duration: comp.duration, T: comp.T ?? null, audio: (comp.audio ?? []).map((a) => ({ key: a.key, at: +a.at.toFixed(2) })) };
+    };
+
+    // One frame as a PNG, for checking a composition before encoding it.
+    window.still = async (name, t) => {
+      const { comp, ctx } = await setup(name);
+      await comp.draw(ctx, t, Math.round(t * comp.fps));
+      const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
+      await fetch(`/save/${name}-${String(t.toFixed(2)).replace(".", "_")}.png`, { method: "POST", body: blob });
+      return true;
+    };
+
+    const SR = 48000;
+
+    /** White noise, for the rain bed and thunder. Deterministic. */
+    function noise(ac, seconds) {
+      const buf = ac.createBuffer(1, Math.ceil(seconds * SR), SR);
+      const d = buf.getChannelData(0);
+      let s = 12345;
+      for (let i = 0; i < d.length; i++) {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        d[i] = s / 2147483648 - 1;
+      }
+      return buf;
+    }
+
+    /**
+     * The soundtrack: narration clips at their times, a faint rain bed, and a low rumble
+     * after each lightning flash. Everything is synthesised except the voice.
+     */
+    async function mix(comp) {
+      const len = Math.ceil(comp.duration * SR);
+      const ac = new OfflineAudioContext(2, len, SR);
+      const master = ac.createGain();
+      master.gain.value = 0.95;
+      const limiter = ac.createDynamicsCompressor();
+      limiter.threshold.value = -6;
+      limiter.knee.value = 4;
+      limiter.ratio.value = 12;
+      limiter.attack.value = 0.003;
+      limiter.release.value = 0.25;
+      master.connect(limiter).connect(ac.destination);
+
+      for (const a of comp.audio ?? []) {
+        const buf = await ac.decodeAudioData(await (await fetch(a.url)).arrayBuffer());
+        const src = ac.createBufferSource();
+        src.buffer = buf;
+        const g = ac.createGain();
+        g.gain.value = a.gain ?? 1;
+        src.connect(g).connect(master);
+        src.start(a.at);
+      }
+
+      if (comp.rain) {
+        const src = ac.createBufferSource();
+        src.buffer = noise(ac, 4);
+        src.loop = true;
+        const hp = ac.createBiquadFilter();
+        hp.type = "highpass";
+        hp.frequency.value = 600;
+        const lp = ac.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.value = 2800;
+        const g = ac.createGain();
+        g.gain.setValueAtTime(0, 0);
+        g.gain.linearRampToValueAtTime(comp.rain, 2.5);
+        g.gain.setValueAtTime(comp.rain, Math.max(2.5, comp.duration - 2.5));
+        g.gain.linearRampToValueAtTime(0, comp.duration);
+        src.connect(hp).connect(lp).connect(g).connect(master);
+        src.start(0);
+      }
+
+      for (const t of comp.thunder ?? []) {
+        const src = ac.createBufferSource();
+        src.buffer = noise(ac, 4);
+        const lp = ac.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.value = 160;
+        const g = ac.createGain();
+        const at = t + 0.5;
+        g.gain.setValueAtTime(0, at);
+        g.gain.linearRampToValueAtTime(0.55, at + 0.25);
+        g.gain.exponentialRampToValueAtTime(0.001, at + 3.6);
+        src.connect(lp).connect(g).connect(master);
+        src.start(at);
+        src.stop(at + 3.8);
+      }
+      return ac.startRendering();
+    }
+
+    // The whole composition, encoded to H.264 (+ AAC audio when it has a soundtrack) and saved as MP4.
+    window.renderVideo = async (name) => {
+      const { comp, ctx } = await setup(name);
+      const { width, height, fps, duration } = comp;
+      const withAudio = Boolean(comp.audio?.length || comp.rain || comp.thunder?.length);
+      const muxer = new Muxer({
+        target: new ArrayBufferTarget(),
+        video: { codec: "avc", width, height, frameRate: fps },
+        ...(withAudio ? { audio: { codec: "aac", numberOfChannels: 2, sampleRate: SR } } : {}),
+        fastStart: "in-memory",
+        firstTimestampBehavior: "offset",
+      });
+      let failure = null;
+
+      if (withAudio) {
+        const sound = await mix(comp);
+        const aenc = new AudioEncoder({ output: (chunk, meta) => muxer.addAudioChunk(chunk, meta), error: (e) => (failure = e) });
+        aenc.configure({ codec: "mp4a.40.2", sampleRate: SR, numberOfChannels: 2, bitrate: 160_000 });
+        const Lc = sound.getChannelData(0), Rc = sound.getChannelData(1);
+        for (let i = 0; i < sound.length; i += 1024) {
+          const n = Math.min(1024, sound.length - i);
+          const data = new Float32Array(n * 2);
+          data.set(Lc.subarray(i, i + n), 0);
+          data.set(Rc.subarray(i, i + n), n);
+          aenc.encode(new AudioData({ format: "f32-planar", sampleRate: SR, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round((i * 1e6) / SR), data }));
+        }
+        await aenc.flush();
+        console.log(`progress audio ${(sound.length / SR).toFixed(1)} s mixed and encoded`);
+      }
+      let logged = 0;
+      const encoder = new VideoEncoder({
+        output: (chunk, meta) => {
+          if (window.DEBUG && logged++ < 6) console.log(`progress chunk ${chunk.type} ts=${chunk.timestamp} bytes=${chunk.byteLength}`);
+          muxer.addVideoChunk(chunk, meta);
+        },
+        error: (e) => (failure = e),
+      });
+      encoder.configure({ codec: "avc1.640028", width, height, bitrate: comp.bitrate ?? 6_000_000, framerate: fps, hardwareAcceleration: "prefer-software", avc: { format: "avc" } });
+      const total = Math.round(duration * fps);
+      for (let i = 0; i < total; i++) {
+        if (failure) throw failure;
+        await comp.draw(ctx, i / fps, i);
+        // Snapshot the canvas explicitly: a VideoFrame made straight from an on-page canvas can
+        // hold the last *painted* image, which never updates while this loop runs.
+        const bmp = await createImageBitmap(canvas);
+        if (window.DEBUG && i % (fps * 3) === 0) {
+          const px = ctx.getImageData(0, 0, width, height).data;
+          let sum = 0;
+          for (let k = 0; k < px.length; k += 4099) sum = (sum + px[k] * (k % 251)) % 1e9;
+          const probe = new OffscreenCanvas(width, height).getContext("2d");
+          probe.drawImage(bmp, 0, 0);
+          const px2 = probe.getImageData(0, 0, width, height).data;
+          let sum2 = 0;
+          for (let k = 0; k < px2.length; k += 4099) sum2 = (sum2 + px2[k] * (k % 251)) % 1e9;
+          console.log(`progress frame ${i} canvas=${sum} bitmap=${sum2}`);
+        }
+        const frame = new VideoFrame(bmp, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) });
+        bmp.close();
+        encoder.encode(frame, { keyFrame: i % (fps * 2) === 0 });
+        frame.close();
+        while (encoder.encodeQueueSize > 4) await new Promise((r) => setTimeout(r, 1));
+        if (i % (fps * 5) === 0) console.log(`progress ${name} ${i}/${total}`);
+      }
+      await encoder.flush();
+      if (failure) throw failure;
+      muxer.finalize();
+      await fetch(`/save/fasal-saboot-${name}.mp4`, { method: "POST", body: muxer.target.buffer });
+      return { frames: total, bytes: muxer.target.buffer.byteLength };
+    };
+    window.ready = true;
+  </script>
+</body>
+</html>
