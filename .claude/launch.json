@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "fasal-saboot-dry",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["tsx", "scripts/serve.ts"],
+      "env": { "FORCE_DRY_RUN": "1", "PORT": "5174" },
+      "port": 5174
+    },
+    {
+      "name": "fasal-saboot",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["tsx", "--env-file-if-exists=.env.local", "scripts/serve.ts"],
+      "env": { "PORT": "5175" },
+      "port": 5175
+    }
+  ]
+}
