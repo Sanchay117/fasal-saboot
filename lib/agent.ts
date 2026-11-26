@@ -23,6 +23,8 @@ export interface AgentDeps {
   spendCapUsd?: number;
   /** Called as the agent works. A listener that throws never stops the agent. */
   onEvent?: (event: AgentEvent) => void;
+  /** Stop starting new purchases after this long, so a hosted request finishes in time. */
+  timeBudgetMs?: number;
 }
 
 /** What one check is expected to cost, used to stay under the cap before buying. */
@@ -249,7 +251,10 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
     emit({ type: "buying", step, why: p.why, intent: p.intent, secondOpinionOf });
     let answer: PaidAnswer;
     try {
-      answer = await deps.telegraph.ask(p.intent, p.params, sellerId ? { sellerId } : undefined);
+      answer = await deps.telegraph.ask(p.intent, p.params, {
+        sellerId,
+        onRetry: (attempt) => emit({ type: "retry", step, attempt }),
+      });
     } catch (err) {
       const check: EvidenceCheck = {
         ...base,
@@ -353,15 +358,31 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
   }
 
   const skipped: string[] = [];
+  const outOfTime: string[] = [];
+  const started = Date.now();
+  const hasTime = () => !deps.timeBudgetMs || Date.now() - started < deps.timeBudgetMs;
   for (const p of planPurchases(input, today)) {
+    if (!hasTime()) {
+      outOfTime.push(p.why);
+      continue;
+    }
     if (!dryRun && !canAfford()) {
       skipped.push(p.why);
       continue;
     }
-    const first = await buy(p);
+    let first = await buy(p);
+
+    // A request that failed outright (node timeout, seller down) costs nothing, so try it once more.
+    if (first.status === "failed" && hasTime() && (dryRun || canAfford())) {
+      first = await buy({ ...p, why: `The request in step ${first.step} failed and was not charged, so I tried it again.` });
+    }
 
     // A rain answer that is wrong or unreadable is worth one second opinion from another seller.
     if (p.kind === "rain" && (first.status === "contradicted" || first.status === "unreadable")) {
+      if (!hasTime()) {
+        outOfTime.push(`A second opinion on step ${first.step}.`);
+        continue;
+      }
       if (!canAfford()) {
         skipped.push(`A second opinion on step ${first.step}.`);
         continue;
@@ -382,6 +403,10 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
   if (skipped.length) {
     warnings.push(`I stopped at the spending cap of ${usd(cap)} and skipped ${skipped.length} check(s).`);
     note(`Reached the spending cap of ${usd(cap)}. Skipped: ${skipped.join(" ")}`);
+  }
+  if (outOfTime.length) {
+    warnings.push(`The sellers were slow, so I stopped early and skipped ${outOfTime.length} check(s). Try again for a fuller file.`);
+    note(`Ran out of time. Skipped: ${outOfTime.join(" ")}`);
   }
 
   // The verdict rests on paid answers that held up. With none (a dry run), it rests on the free reference.

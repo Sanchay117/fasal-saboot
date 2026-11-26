@@ -16,13 +16,23 @@ Under India's crop insurance scheme (PMFBY), a farmer hit by a local calamity su
 
 The agent buys evidence and drafts. The farmer sends the notice. It never files anything and never holds the farmer's money.
 
+## Try it
+
+Live page: _link coming once it is deployed_. Tap **Try a real case** to watch the agent buy two records for the 26 Sep 2025 flood at Ausa (Latur), with a receipt for each. No sign-up and no wallet needed: the page pays from a shared testnet wallet, capped at $0.06 per notice and a few runs per person per hour.
+
 ## Run it
 
 ```bash
 npm install
 ```
 
-Buy nothing; Telegraph checks and prices each request:
+The page, on http://localhost:5174. It pays from your wallet if `.env.local` has one; set `FORCE_DRY_RUN=1` to buy nothing:
+
+```bash
+npm run dev
+```
+
+The same agent from the command line. With `--dry` it buys nothing; Telegraph checks and prices each request:
 
 ```bash
 npm run demo -- --place "Ausa" --date 2025-09-26 --peril inundation --crop soybean --dry
@@ -54,4 +64,8 @@ npm test
 
 ## How it is built
 
-TypeScript. `lib/agent.ts` decides what to buy and cross-checks it, `lib/telegraph.ts` pays per request with x402, `lib/notice.ts` drafts the notice. Planning notes are in [HACKATHON.md](HACKATHON.md).
+TypeScript. `lib/agent.ts` decides what to buy and cross-checks it, `lib/telegraph.ts` pays per request with x402, `lib/notice.ts` drafts the notice. `server/handler.ts` runs the agent for the page and streams each step as it happens; `public/` is the page, plain HTML, CSS and JS with no build step. Planning notes are in [HACKATHON.md](HACKATHON.md).
+
+## Deploy (Vercel)
+
+`vercel.json` bundles the server into `api/_server.mjs` at build time and serves `public/`. Set one environment variable, `EVM_PRIVATE_KEY`, to a testnet-only key. Optional: `RUNS_PER_IP_PER_HOUR` (default 6) and `RUNS_PER_DAY` (default 150). Without a key the page runs as a dry run.

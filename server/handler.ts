@@ -142,6 +142,8 @@ export async function handleEvidence(req: IncomingMessage, res: ServerResponse):
       now,
       spendCapUsd: DEFAULT_SPEND_CAP_USD,
       onEvent: (e: AgentEvent) => send(e),
+      // Hosted requests stop at 60 s; a purchase with retries can take ~20 s, so stop starting new ones at 35 s.
+      timeBudgetMs: 35_000,
     });
     send({ type: "done", file, notice: draftNotice(file, now) });
   } catch (err) {
@@ -168,8 +170,10 @@ export async function handleStatus(_req: IncomingMessage, res: ServerResponse): 
   const m = getMode();
   let balance: number | null = null;
   if (m.kind === "paid") {
-    if (!balanceCache || Date.now() - balanceCache.at > 60_000) {
-      balanceCache = { at: Date.now(), value: await usdcBalance(m.client.address as `0x${string}`).catch(() => null) };
+    if (!balanceCache || balanceCache.value === null || Date.now() - balanceCache.at > 60_000) {
+      const fresh = await usdcBalance(m.client.address as `0x${string}`).catch(() => null);
+      // A slow public RPC shouldn't blank the number: keep the last good reading.
+      balanceCache = { at: Date.now(), value: fresh ?? balanceCache?.value ?? null };
     }
     balance = balanceCache.value;
   }

@@ -204,6 +204,62 @@ describe("gathering evidence", () => {
     expect(file.warnings.join(" ")).toContain("spending cap");
   });
 
+  it("reports each step as it happens, including payment retries", async () => {
+    const { client } = fakeTelegraph([{ id: "A", rain: 36.9 }]);
+    const retrying: TelegraphClient = {
+      ...client,
+      ask: async (intent, params, opts) => {
+        opts?.onRetry?.(1);
+        return client.ask(intent, params, opts);
+      },
+    };
+    const events: string[] = [];
+    await gatherEvidence(
+      { ...CLAIM, peril: "cloudburst" },
+      { telegraph: retrying, reference: reference({ "2025-09-26": 38.44 }), now: NOW, onEvent: (e) => events.push(e.type) },
+    );
+    expect(events.filter((t) => t !== "log")).toEqual(["buying", "retry", "check"]);
+  });
+
+  it("stops starting new purchases when out of time", async () => {
+    const { client, calls } = fakeTelegraph([{ id: "A", rain: 70 }]);
+    const slow: TelegraphClient = {
+      ...client,
+      ask: async (intent, params, opts) => {
+        await new Promise((r) => setTimeout(r, 30));
+        return client.ask(intent, params, opts);
+      },
+    };
+    const file = await gatherEvidence(CLAIM, {
+      telegraph: slow,
+      reference: reference({ "2025-09-25": 60, "2025-09-26": 68 }),
+      now: NOW,
+      timeBudgetMs: 10,
+    });
+    expect(calls.length).toBe(1);
+    expect(file.warnings.join(" ")).toContain("stopped early");
+  });
+
+  it("tries a failed request once more, routed as before", async () => {
+    const { client, calls } = fakeTelegraph([{ id: "A", rain: 36.9 }]);
+    let failures = 1;
+    const flaky: TelegraphClient = {
+      ...client,
+      ask: async (intent, params, opts) => {
+        if (failures-- > 0) throw new Error("Telegraph refused the request: HTTP 522");
+        return client.ask(intent, params, opts);
+      },
+    };
+    const file = await gatherEvidence(
+      { ...CLAIM, peril: "cloudburst" },
+      { telegraph: flaky, reference: reference({ "2025-09-26": 38.44 }), now: NOW },
+    );
+    expect(file.checks.map((c) => c.status)).toEqual(["failed", "agrees"]);
+    expect(file.checks[1]!.why).toContain("failed and was not charged");
+    expect(calls[0]!.sellerId).toBeUndefined();
+    expect(file.totalCostUsd).toBe(0.01);
+  });
+
   it("does not charge for a request that fails", async () => {
     const client: TelegraphClient = {
       sellers: async () => [],

@@ -53,6 +53,8 @@ export interface PaidAnswer {
 export interface AskOptions {
   /** Ask one named seller instead of letting Telegraph route the request. */
   sellerId?: string;
+  /** Called before trying a fresh payment after a refused one. */
+  onRetry?: (attempt: number) => void;
 }
 
 export interface TelegraphClient {
@@ -110,6 +112,7 @@ export type VerdictLevel = "supports" | "weak" | "contradicts" | "cannot_confirm
 export type AgentEvent =
   | { type: "log"; line: string }
   | { type: "buying"; step: number; why: string; intent: string; secondOpinionOf?: number }
+  | { type: "retry"; step: number; attempt: number }
   | { type: "check"; check: EvidenceCheck };
 
 export interface EvidenceFile {

@@ -13,7 +13,8 @@
     "wallet:address": "tsx --env-file-if-exists=.env.local scripts/wallet-address.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "dev": "tsx --env-file-if-exists=.env.local scripts/serve.ts"
+    "dev": "tsx --env-file-if-exists=.env.local scripts/serve.ts",
+    "build:api": "node scripts/build-api.mjs"
   },
   "dependencies": {
     "@x402/evm": "^2.0.0",
@@ -24,6 +25,7 @@
     "@types/node": "^22.0.0",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0",
-    "vitest": "^2.1.0"
+    "vitest": "^2.1.0",
+    "esbuild": "^0.28.2"
   }
 }

@@ -168,6 +168,7 @@ export function createPaidClient(opts: PaidClientOptions): TelegraphClient & { a
       // find (same request succeeds alone). Nothing settles in that case (checked against
       // the wallet balance on 2026-11-22), so a fresh payment is safe. Wait longer each time.
       for (let attempt = 1; res.status === 402 && attempt <= PAYMENT_RETRIES; attempt++) {
+        askOpts?.onRetry?.(attempt);
         await new Promise((r) => setTimeout(r, retryDelayMs * attempt));
         res = await send();
       }

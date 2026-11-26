@@ -98,6 +98,7 @@ Delivery awards go to the set of entries that covers the most distinct missions,
 - **The busiest weather seller uses Open-Meteo**, so checking it against Open-Meteo proved nothing. The reference is now NASA POWER (independent), falling back to Open-Meteo for the ~3 days NASA has not published, and the agent says when a seller and the reference share a source. The agent reads each seller's own `source` field from the public signal record.
 - **The satellite seller ignores the date.** It reports open NASA events from the last 30 days counted from today. The agent now buys it only for losses inside that window.
 - **Signed payments are now and then refused** with a bare 402, with no pattern we could find. Nothing is charged, so the client tries up to two fresh payments, 3 s and 6 s apart. `TELEGRAPH_DEBUG=1` traces each request.
+- On 26 Nov the node returned an HTTP 522 (Cloudflare origin timeout) on one request; it was not charged. The agent now retries a failed request once before moving on.
 - Each paid request takes about 5–8 s, because the payment settles on chain before the seller is called. Three checks take about 20 s; the page needs a progress view, not a spinner.
 
 ### Known limits (say these in the pitch)
@@ -112,7 +113,7 @@ Delivery awards go to the set of entries that covers the most distinct missions,
 | 16 Nov | Agent core, tests, dry run against the live node | yes |
 | 17 Nov | First real paid purchase; first public update | purchase done 22 Nov (5 days late); no public update yet |
 | 20 Nov | Community showcase: post progress in issue #194 | |
-| 40% · Sun 22 Nov, 20:00 | Core flow live at the public URL (web page + Telegram bot) | |
+| 40% · Sun 22 Nov, 20:00 | Core flow live at the public URL (web page + Telegram bot) | page built and tested locally 26 Nov (real payments, phone width); not deployed yet. Telegram bot cut. |
 | 70% · Fri 27 Nov, 12:45 | Judge path on the live URL, real purchases. Feature freeze. | |
 | 80% · Sun 29 Nov, 02:15 | Judge test done, fixes on the live URL | |
 | Deadline − 2 h · Wed 2 Dec, 03:29 | Submitted | |
@@ -121,9 +122,9 @@ Delivery awards go to the set of entries that covers the most distinct missions,
 - none yet
 
 ## Links
-- Live (no sign-up):
+- Live (no sign-up): not deployed yet (Vercel, needs the user's account)
 - Video:
-- Code:
+- Code: https://github.com/Sanchay117/fasal-saboot (first commit b1bdf28 not pushed as of 26 Nov)
 - Social post:
 
 ## Retro (after results)
