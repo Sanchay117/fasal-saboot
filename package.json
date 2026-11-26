@@ -14,7 +14,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "dev": "tsx --env-file-if-exists=.env.local scripts/serve.ts",
-    "build:api": "node scripts/build-api.mjs"
+    "build:api": "node scripts/build-api.mjs",
+    "try-seller": "tsx --env-file-if-exists=.env.local scripts/try-seller.ts"
   },
   "dependencies": {
     "@x402/evm": "^2.0.0",

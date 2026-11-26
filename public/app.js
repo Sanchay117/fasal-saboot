@@ -3,7 +3,13 @@
 const $ = (id) => document.getElementById(id);
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const state = { place: null, notice: null, lang: navigator.language?.startsWith("hi") ? "hindi" : "english", running: false };
+const browserLang = navigator.language || "";
+const state = {
+  place: null,
+  notice: null,
+  lang: browserLang.startsWith("mr") ? "marathi" : browserLang.startsWith("hi") ? "hindi" : "english",
+  running: false,
+};
 
 const EXAMPLE = {
   place: { name: "Ausa", district: "Latur", state: "Maharashtra", lat: 18.2473, lon: 76.4993 },
@@ -174,7 +180,7 @@ async function loadStatus() {
       $("cost-hint").textContent = `at most $${s.spendCapUsd.toFixed(2)} test USDC`;
     } else {
       chip.classList.add("dry");
-      $("status-text").textContent = "Dry run · buys nothing";
+      $("status-text").innerHTML = 'Dry run<span class="wide-only"> · buys nothing</span>';
       $("stat-balance").textContent = "dry run";
       $("cost-hint").textContent = "dry run · free";
     }
@@ -291,12 +297,12 @@ $("claim").addEventListener("submit", (e) => {
 // ---------- rendering the agent's steps ----------
 
 const BADGES = {
-  agrees: (c) => [`Matches ${c.referenceSource || "reference"}`, "ok"],
+  agrees: (c) => (c.agreement === "both_light" ? ["Both light rain", "ok"] : [`Matches ${c.referenceSource || "reference"}`, "ok"]),
   same_source: () => ["Not independently checked", "warn"],
   contradicted: () => ["Didn't hold up", "bad"],
   unreadable: () => ["No usable answer", "warn"],
   informational: (c) => (typeof c.rainMm === "number" ? ["No reference yet", "warn"] : ["Bought", "ok"]),
-  failed: () => ["Failed · not charged", "bad"],
+  failed: (c) => (c.maybeCharged ? ["Failed · may be charged", "bad"] : ["Failed · not charged", "bad"]),
   quoted: () => ["Priced, not bought", "warn"],
 };
 
@@ -351,7 +357,7 @@ function onCheck(c) {
   if (c.sellerSource) rows.push(["seller's source", esc(c.sellerSource)]);
   if (isRain && typeof c.referenceRainMm === "number") rows.push([esc(c.referenceSource || "reference"), `${c.referenceRainMm} mm`]);
   rows.push(["intent", esc(c.intent)]);
-  if (c.costUsd) rows.push(["paid", `$${c.costUsd.toFixed(2)} test USDC`]);
+  if (c.costUsd) rows.push([c.maybeCharged ? "may have paid" : "paid", `$${c.costUsd.toFixed(2)} test USDC`]);
   if (c.receiptHash) rows.push(["receipt", `<span class="receipt" title="${esc(c.receiptHash)}"></span>`]);
   if (c.verifyUrl) rows.push(["public record", `<a href="${esc(c.verifyUrl)}" target="_blank" rel="noopener">verify on Telegraph ↗</a>`]);
 
@@ -365,7 +371,7 @@ function onCheck(c) {
   const li = stepEl(c.step);
   li.querySelector(".badge")?.classList.add("pop");
   const r = li.querySelector(".receipt");
-  if (r) unscramble(r, short(c.receiptHash), 1100);
+  if (r) unscramble(r, short(c.receiptHash), 420);
 }
 
 const VERDICT_TAGS = {
@@ -390,7 +396,7 @@ function onDone({ file, notice }) {
   $("notice").hidden = false;
   renderNotice();
 
-  const bought = file.checks.filter((c) => c.costUsd > 0).length;
+  const bought = file.checks.filter((c) => c.costUsd > 0 && !c.maybeCharged).length;
   $("spend").textContent = file.dryRun
     ? "Dry run · nothing was bought"
     : `Spent $${file.totalCostUsd.toFixed(2)} on ${bought} record${bought === 1 ? "" : "s"} · cap $${file.spendCapUsd.toFixed(2)} · Base Sepolia testnet`;
@@ -402,8 +408,8 @@ function renderNotice() {
   const pre = $("notice-text");
   if (pre.textContent && pre.textContent !== text) replay(pre, "swap");
   pre.textContent = text;
-  pre.lang = state.lang === "hindi" ? "hi" : "en";
-  pre.classList.toggle("hi", state.lang === "hindi");
+  pre.lang = { hindi: "hi", marathi: "mr", english: "en" }[state.lang];
+  pre.classList.toggle("hi", state.lang !== "english");
   document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.lang === state.lang)));
   $("whatsapp").href = `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
@@ -430,12 +436,21 @@ $("copy").addEventListener("click", async () => {
 function onStart(e) {
   const d = e.deadline;
   const box = $("deadline");
-  box.classList.toggle("passed", d.passed);
-  if (d.passed) {
+  // A loss whose window closed more than a few days ago is a past case (like the demo flood),
+  // not an emergency: show it calmly instead of a red alarm.
+  const pastCase = d.passed && Date.now() - Date.parse(d.at) > 4 * 24 * 3600e3;
+  box.classList.toggle("passed", d.passed && !pastCase);
+  box.classList.toggle("past", pastCase);
+  if (pastCase) {
+    $("hours").textContent = "PAST";
+    $("hours-label").textContent = "A past case";
+    $("deadline-label").textContent = `This loss's 72-hour window closed on ${d.label}.`;
+    $("deadline-sub").textContent = "The evidence below is real. For damage today, use your own village and date to see the hours left.";
+  } else if (d.passed) {
     $("hours").textContent = "LATE";
     $("hours-label").textContent = "72-hour window closed";
     $("deadline-label").textContent = `The safe deadline passed on ${d.label}.`;
-    $("deadline-sub").textContent = "Send the notice now anyway, and write the exact time the damage happened.";
+    $("deadline-sub").textContent = "Send the notice now anyway. It says it is late and asks for the reason, so nothing in it is false.";
   } else {
     countUp($("hours"), d.hoursLeft);
     $("hours-label").textContent = d.hoursLeft === 1 ? "Hour left to report" : "Hours left to report";

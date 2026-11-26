@@ -99,6 +99,10 @@ export interface EvidenceCheck {
   referenceRainMm?: number | null;
   sellerSource?: string;
   referenceSource?: string;
+  /** For an "agrees" rain check: a close match, or two different figures that are both light rain or less. */
+  agreement?: "close" | "both_light";
+  /** A failed request whose payment had already gone through, so its cent may be lost. */
+  maybeCharged?: boolean;
   costUsd: number;
   signalHash?: string;
   receiptHash?: string;

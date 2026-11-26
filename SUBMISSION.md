@@ -1,8 +1,11 @@
 # Submission package
 
-Drafts for the Season II form, the public posts and the bounties issue. Everything here is a draft for the user to post; nothing has been sent.
+Drafts for the Season II form, the public posts and the bounties issue.
 
-Fill these before submitting: `[LIVE URL]`, `[VIDEO URL]`, `[YOUR GITHUB USERNAME]`, `[YOUR X POST LINKS]`. The form's character limits weren't published as of 26 Nov; check each field when the form opens.
+- Live page: https://fasal-saboot.vercel.app
+- Update 1 on X (26 Nov): https://x.com/eepy_engineer/status/2125979579198398939
+
+Still to fill before submitting: `[VIDEO URL]`, `[YOUR GITHUB USERNAME]`, and the links to updates 2 and 3. The form's character limits weren't published as of 26 Nov; check each field when the form opens.
 
 ---
 
@@ -12,7 +15,7 @@ Fill these before submitting: `[LIVE URL]`, `[VIDEO URL]`, `[YOUR GITHUB USERNAM
 - **Track:** Apps & Agents
 - **Mission:** 06, Resources & Agriculture
 - **Team:** solo
-- **Working link:** [LIVE URL] (no sign-up, no wallet; the page pays from a capped testnet wallet)
+- **Working link:** https://fasal-saboot.vercel.app (no sign-up, no wallet; the page pays from a capped testnet wallet)
 - **Code:** https://github.com/Sanchay117/fasal-saboot
 - **GitHub username that starred the bounties repo:** [YOUR GITHUB USERNAME]
 - **Network:** Base Sepolia testnet, test USDC
@@ -30,18 +33,18 @@ Fill these before submitting: `[LIVE URL]`, `[VIDEO URL]`, `[YOUR GITHUB USERNAM
 > So I built Fasal Saboot ("crop proof"). Give the village and the date; get weather evidence and the notice.
 >
 > 1. Pick the village and the date of damage. Nothing else leaves the page.
-> 2. An agent buys that day's rain record through Telegraph for $0.01, checks it against NASA's independent data, and asks a different seller if the answer doesn't hold up.
-> 3. You get the hours left, a plain verdict, and a notice in Hindi and English with a public receipt for every record.
+> 2. An agent buys that day's rain record through Telegraph for $0.01 and compares it with NASA's free POWER data, a different model. If the two tell different stories, the record stays out of the notice and the agent asks another seller.
+> 3. You get the hours left, a plain verdict, and a notice in Marathi, Hindi and English with a public receipt for every record. If the 72 hours have passed, the notice says so and asks for the reason, rather than claiming it's on time.
 >
 > The agent buys evidence and drafts. The farmer sends the notice. It never files anything and never holds money.
 >
-> **Why Telegraph:** an insurer has no reason to trust a number typed into an app. Through Telegraph, each rain figure is bought from a ranked seller and recorded as a signed public signal anyone can re-check, at a cent a record, with no data contract.
+> **Why Telegraph:** a receipt doesn't prove the rain fell. It proves which source said what, and when, and that the farmer didn't type the number in. Telegraph lets the agent buy that record from whichever seller ranks best, at a cent, with no data contract, and as better sellers join (station or satellite rainfall), the agent buys from them without new code.
 >
-> **Proof:** between 22 and 26 Nov the agent made 20 paid requests on Base Sepolia ($0.20 of test USDC). For the 26 Sep 2025 flood at Ausa, Latur, the seller sold 36.9 mm of rain and NASA POWER says 38.44 mm ([public record](https://devnode.telegraphprotocol.com/engine/v1/signal/0x233eac1aaf0e6bf89f4a3b7de63500fe5bc713831ee600162b13fa609f5656d4)).
+> **Proof:** between 22 and 26 Nov the agent made 27 paid requests on Base Sepolia ($0.27 of test USDC), from the command line and the live page. For the 26 Sep 2025 flood at Ausa, Latur, the seller sold 36.9 mm of rain and NASA POWER says 38.44 mm ([public record](https://devnode.telegraphprotocol.com/engine/v1/signal/0x8a5022750453d7973ee593cb52e4d6c4790e1550f08253370fab3c2390bf4519)).
 >
 > Testnet only. No customers yet.
 >
-> Try it, no sign-up: [LIVE URL] · Video: [VIDEO URL] · Code: https://github.com/Sanchay117/fasal-saboot
+> Try it, no sign-up: https://fasal-saboot.vercel.app · Video: [VIDEO URL] · Code: https://github.com/Sanchay117/fasal-saboot
 
 ## 4. Commercial summary (the form's five questions)
 
@@ -52,19 +55,21 @@ Insured farmers hit by a local calamity (flooding, a cloudburst, hail), and the 
 It turns "it rained heavily" into a dated rainfall figure from a named source, with a receipt an insurer can check, plus the exact hours left to report, in about 30 seconds.
 
 **What does it do today?**
-A live page on Base Sepolia testnet. Real paid requests through Telegraph, a NASA cross-check, a verdict, and a notice in Hindi and English with copy and WhatsApp share. It does not file claims and has no customers. Demand is unconfirmed: we have not yet spoken to an insurer or a farmer organisation.
+A live page on Base Sepolia testnet. Real paid requests through Telegraph, a NASA cross-check, a verdict, and a notice in Marathi, Hindi and English with copy and WhatsApp share. It does not file claims and has no customers. Demand is unconfirmed: we have not yet spoken to an insurer or a farmer organisation.
 
 **Why would someone adopt it?**
 About $0.02 of data per notice (measured by us, 22–26 Nov), with no subscription. Every number in the notice carries its source and a public receipt. It works on a phone and shares to WhatsApp, where farmers already are.
 
+Who pays on mainnet: the two or three records cost about ₹2–3 per notice. The plan is for the person filing to cover it, such as a farmer organisation or service-centre operator as part of the help it already gives, or an insurer that wants checkable evidence with each report. This is a plan, not a confirmed arrangement.
+
 **How can someone try it?**
-Open [LIVE URL] and tap **Try a real case**. In about 30 seconds the agent buys two rain records for the 26 Sep 2025 flood at Ausa, shows each receipt, and drafts the notice. Or pick any village in India and a date.
+Open https://fasal-saboot.vercel.app and tap **Try a real past flood**. In about 20 seconds the agent buys two rain records for the 26 Sep 2025 flood at Ausa, shows each receipt, and drafts the notice. Or pick any village in India and a recent date to see the hours left.
 
 ## 5. What to try (judge path, and failure cases)
 
-1. Open [LIVE URL] on a phone. Tap **Try a real case**.
+1. Open https://fasal-saboot.vercel.app on a phone. Tap **Try a real past flood**.
 2. Watch two purchases land, each with a receipt and a "verify on Telegraph" link. Open one: the public signal shows the request, the answer and the paying wallet.
-3. Switch the notice between Hindi and English; copy it.
+3. Switch the notice between Marathi, Hindi and English; copy it.
 
 Failure cases worth trying:
 - **A dry day:** village Ausa, date 21 Nov 2026, cloudburst. The records show no rain, so the agent keeps weather evidence out of the notice and says to check the date.
@@ -102,7 +107,12 @@ Paid requests from wallet `0xA321F2AC92A2e1089Aeee5188D1873953DDBe3BB` on Base S
 | Rain at Ausa, 21 Nov 2026 (dry day) | 0 mm; only reference was the same source, labelled "not independently checked"; weather kept out of the notice | [signal](https://devnode.telegraphprotocol.com/engine/v1/signal/0xa5e882cdf56e3bfeabc2d0ab93ca43e1bf826ee9fe1129abf68352b01d674cf2) |
 | Storm risk at Ausa, next 48 h | LOW, gusts 35.3 km/h, from a different seller | [signal](https://devnode.telegraphprotocol.com/engine/v1/signal/0x907a7e441743d9021c2517b3840a8b90ffc8a819ae578c1e6cb7fc35f17f67f2) |
 
-Add the receipts from the live page's own runs before submitting.
+From the live deployment (https://fasal-saboot.vercel.app, 26 Nov, 18 s end to end, $0.02):
+
+| What | Result | Public record |
+|---|---|---|
+| Rain at Ausa, 26 Sep 2025 | 36.9 mm; NASA POWER 38.44 mm; agrees | [signal](https://devnode.telegraphprotocol.com/engine/v1/signal/0x8a5022750453d7973ee593cb52e4d6c4790e1550f08253370fab3c2390bf4519) |
+| Rain at Ausa, 25 Sep 2025 | 0.2 mm; NASA POWER 5.47 mm; agrees | [signal](https://devnode.telegraphprotocol.com/engine/v1/signal/0x82f1578b11bc0826e135eb925bf291c62b7823a24ce8df07d31bd6f260ab70a0) |
 
 ## 8. Demo video (aim for 2:15; the rules allow 2–5 min)
 
@@ -111,16 +121,16 @@ Screen recording of the live page on a phone-sized window, with plain narration.
 | Time | On screen | Say |
 |---|---|---|
 | 0:00–0:15 | The hero, already loaded | "A farmer whose crop is flooded has 72 hours to report it to crop insurance, or the claim can be rejected. Fasal Saboot gets them weather proof and the notice." |
-| 0:15–0:30 | Tap **Try a real case** | "This is a real flood: Ausa, in Latur, 26 September 2025." |
+| 0:15–0:30 | Tap **Try a real past flood** | "This is a real flood: Ausa, in Latur, 26 September 2025." |
 | 0:30–1:05 | Purchases land one by one | "The agent buys that day's rain record through Telegraph, for one cent, and checks it against NASA. 36.9 millimetres; NASA says 38.4. They agree. It also checks the day before." |
 | 1:05–1:25 | Open a **verify on Telegraph** link | "Every record has a public receipt: what was asked, what the seller answered, and who paid. An insurer can check it." |
-| 1:25–1:45 | The verdict and the Hindi notice; copy, WhatsApp | "A plain verdict, and a notice in Hindi and English, ready to fill in and send." |
+| 1:25–1:45 | The verdict and the Marathi notice; copy, WhatsApp | "A plain verdict, and a notice in Marathi, Hindi and English, ready to fill in and send." |
 | 1:45–2:05 | Run the dry day (21 Nov) | "On a dry day it says so, and keeps weather out of the notice instead of weakening the claim." |
 | 2:05–2:15 | The link | "It's on testnet, it drafts and never files. Try it at [link]." |
 
 ## 9. Public updates (3 needed on separate dates)
 
-**Update 1 (problem and first purchase): drafted 26 Nov; post if not yet posted**
+**Update 1 (problem and first purchase): posted 26 Nov, https://x.com/eepy_engineer/status/2125979579198398939**
 
 > Farmers in India get 72 hours to report flood or hail damage, or the insurance claim can be rejected.
 >
@@ -132,9 +142,9 @@ Reply with: "First paid lookup: 36.9 mm at Ausa, Latur on 26 Sep 2025. NASA says
 
 **Update 2 (the page is live): post the day it deploys, with a 20-second screen recording**
 
-> Fasal Saboot is live (testnet). Tap "Try a real case" and watch an agent buy rain records for a real 2025 flood through @Telegraphprotoc, one cent each, every one with a public receipt.
+> Fasal Saboot is live (testnet). Tap "Try a real past flood" and watch an agent buy rain records for a real 2025 flood through @Telegraphprotoc, one cent each, every one with a public receipt.
 >
-> No sign-up, no wallet: [LIVE URL]
+> No sign-up, no wallet: https://fasal-saboot.vercel.app
 >
 > Telegraph hackathon entry.
 
@@ -155,12 +165,12 @@ All three posts are under 280 characters (274, 266, 276 with links counted as 23
 ## 10. Progress comment for issue #194 (post by 29 Nov, within 72 h of the claim)
 
 ```markdown
-/progress Fasal Saboot now has a public page: [LIVE URL]. No sign-up or wallet: "Try a real case" buys two rain records for the 26 Sep 2025 Ausa flood through Telegraph and shows each receipt.
+/progress Fasal Saboot now has a public page: https://fasal-saboot.vercel.app. No sign-up or wallet: "Try a real past flood" buys two rain records for the 26 Sep 2025 Ausa flood through Telegraph and shows each receipt.
 
 Since the claim:
 - Cross-check moved from Open-Meteo to NASA POWER, because the routed `WEATHER_FORECAST_VERIFY_GENERAL` seller uses Open-Meteo itself. Where NASA hasn't published yet (about 3 days), the record is labelled "not independently checked".
-- Failed requests (one HTTP 522 from the node on 26 Nov) are retried once; refused x402 payments are retried up to twice. Neither was charged.
-- Notice in Hindi and English, with copy and WhatsApp share.
+- Failed requests (HTTP 522 and 525 from the node on 26 Nov) are retried once; refused x402 payments are retried up to twice and are never charged. A seller failure *after* payment can cost the cent on Base Sepolia, and the page now says "may be charged" instead of "not charged".
+- Notice in Marathi, Hindi and English, with copy and WhatsApp share. Past the 72 hours, it says it is late and asks for the reason.
 
 Next: judge test on the live page, demo video, submission.
 ```

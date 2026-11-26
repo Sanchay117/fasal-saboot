@@ -62,7 +62,24 @@ export function rainPhrase(mm: number): string {
  * so small gaps are normal: allow 10 mm, or half of the larger reading.
  */
 export function rainAgrees(paidMm: number, referenceMm: number): boolean {
-  return Math.abs(paidMm - referenceMm) <= Math.max(10, 0.5 * Math.max(paidMm, referenceMm));
+  return compareRain(paidMm, referenceMm) !== "differ";
+}
+
+/** The top of "light rain" on the India Meteorological Department's 24-hour scale. */
+const LIGHT_RAIN_MAX_MM = 15.6;
+
+/**
+ * How a paid rain figure compares with the independent reference.
+ * - close: within 3 mm, or within a quarter of the larger figure.
+ * - both_light: the numbers differ, but both are light rain or less, so they tell the
+ *   same story for a claim. Reported as such, never as a close match.
+ * - differ: they tell different stories; the record is left out and a second seller is asked.
+ */
+export function compareRain(paidMm: number, referenceMm: number): "close" | "both_light" | "differ" {
+  const gap = Math.abs(paidMm - referenceMm);
+  if (gap <= Math.max(3, 0.25 * Math.max(paidMm, referenceMm))) return "close";
+  if (paidMm < LIGHT_RAIN_MAX_MM && referenceMm < LIGHT_RAIN_MAX_MM) return "both_light";
+  return "differ";
 }
 
 function readNumber(answer: PaidAnswer, field: string): number | null {
@@ -256,16 +273,25 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
         onRetry: (attempt) => emit({ type: "retry", step, attempt }),
       });
     } catch (err) {
+      const maybeCharged = err instanceof Error && "maybeCharged" in err && (err as { maybeCharged?: boolean }).maybeCharged === true;
+      // Count a possible charge against the cap, so a run of failures can't overspend.
+      if (maybeCharged) spent = cents(spent + EXPECTED_PRICE_USD);
+      const message = err instanceof Error ? err.message : "The request failed.";
       const check: EvidenceCheck = {
         ...base,
         sellerId: sellerId ?? "none",
         sellerName: "none",
         status: "failed",
-        summary: err instanceof Error ? err.message : "The request failed.",
-        costUsd: 0,
+        summary: maybeCharged
+          ? `${message}. The payment had already gone through, so this cent may be lost: on this test network Telegraph doesn't refund failed requests automatically.`
+          : `${message}. Nothing was charged.`,
+        costUsd: maybeCharged ? EXPECTED_PRICE_USD : 0,
+        maybeCharged,
       };
       record(check);
-      note(`Step ${step}: ${p.why} The request failed, and a failed request is not charged.`);
+      note(
+        `Step ${step}: ${p.why} The request failed${maybeCharged ? " after paying, so its cent may be lost" : ", and nothing was charged"}.`,
+      );
       return check;
     }
 
@@ -290,6 +316,7 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
     let rainMm: number | null | undefined;
     let referenceRainMm: number | null | undefined;
     let referenceSource: string | undefined;
+    let agreement: "close" | "both_light" | "differ" | undefined;
 
     if (p.kind === "rain" && p.date) {
       rainMm = readNumber(answer, "precipitation_mm");
@@ -310,10 +337,15 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
         summary =
           `${rainMm} mm of rain on ${formatDate(p.date)}${from}. The only reference for this day, ${ref!.source}, ` +
           `is the same data, so it could not be checked independently.`;
-      } else if (rainAgrees(rainMm, referenceRainMm)) {
+      } else if ((agreement = compareRain(rainMm, referenceRainMm)) !== "differ") {
         status = "agrees";
-        summary = `${rainMm} mm of rain on ${formatDate(p.date)}${from}. ${ref!.source} says ${referenceRainMm} mm, so the two agree.`;
+        summary =
+          agreement === "close"
+            ? `${rainMm} mm of rain on ${formatDate(p.date)}${from}. ${ref!.source} says ${referenceRainMm} mm, so the two agree.`
+            : `${rainMm} mm of rain on ${formatDate(p.date)}${from}. ${ref!.source} says ${referenceRainMm} mm. ` +
+              `The figures differ, but both are light rain or less, so they tell the same story for the claim.`;
       } else {
+        agreement = undefined;
         status = "contradicted";
         summary = `${rainMm} mm of rain on ${formatDate(p.date)}${from}, but ${ref!.source} says ${referenceRainMm} mm. Left out of the notice.`;
       }
@@ -347,6 +379,7 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
       referenceRainMm,
       sellerSource: answer.source,
       referenceSource,
+      agreement: agreement === "differ" ? undefined : agreement,
       costUsd: answer.costUsd,
       signalHash: answer.signalHash,
       receiptHash: answer.receipt?.receipt_hash,

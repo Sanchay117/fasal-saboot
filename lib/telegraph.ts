@@ -9,6 +9,13 @@ export class TelegraphError extends Error {
     message: string,
     readonly status: number,
     readonly body: unknown,
+    /**
+     * True when the request failed after a payment was sent (for example the seller timed
+     * out). The node settles payment before calling the seller, and on Base Sepolia it
+     * does not refund automatically, so this cent may be lost. A refused payment (402)
+     * is never charged and leaves this false.
+     */
+    readonly maybeCharged = false,
   ) {
     super(message);
     this.name = "TelegraphError";
@@ -16,6 +23,17 @@ export class TelegraphError extends Error {
 }
 
 type Fetch = typeof fetch;
+
+/** Most a single Telegraph request may take. A paid request normally takes 5–9 s. */
+export const REQUEST_TIMEOUT_MS = 20_000;
+
+/** A fetch that gives up after `ms`, so one stuck connection can't hang a whole run. */
+export function withTimeout(fetchImpl: Fetch, ms: number): Fetch {
+  return ((input: RequestInfo | URL, init?: RequestInit) =>
+    fetchImpl(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(ms) })) as Fetch;
+}
+
+const isTimeout = (err: unknown) => err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
 
 function askUrl(base: string, sellerId?: string): string {
   return sellerId ? `${base}/engine/v1/ask/${encodeURIComponent(sellerId)}` : `${base}/engine/v1/ask`;
@@ -116,6 +134,8 @@ export interface PaidClientOptions {
   fetchImpl?: Fetch;
   /** Wait before retrying a refused payment. */
   retryDelayMs?: number;
+  /** Give up on a single request after this long. */
+  timeoutMs?: number;
 }
 
 /**
@@ -125,21 +145,23 @@ export interface PaidClientOptions {
  */
 export function createPaidClient(opts: PaidClientOptions): TelegraphClient & { address: string } {
   const base = opts.baseUrl ?? TELEGRAPH_NODE;
-  const rawFetch = opts.fetchImpl ?? fetch;
+  const rawFetch = withTimeout(opts.fetchImpl ?? fetch, opts.timeoutMs ?? REQUEST_TIMEOUT_MS);
   const net = NETWORKS[opts.network];
   const account = privateKeyToAccount(opts.privateKey);
 
-  // TELEGRAPH_DEBUG=1 logs each request the payment library makes, without headers or keys.
+  // Track whether the last request carried a payment, so a failure after paying is reported
+  // as possibly charged. TELEGRAPH_DEBUG=1 also logs each request, without headers or keys.
   const t0 = Date.now();
-  const traced: Fetch = process.env.TELEGRAPH_DEBUG
-    ? async (input, init) => {
-        const req = new Request(input as RequestInfo, init);
-        const paid = req.headers.has("payment-signature");
-        const res = await rawFetch(req);
-        console.error(`[telegraph +${((Date.now() - t0) / 1000).toFixed(1)}s] ${paid ? "paid " : "plain"} ${new URL(req.url).pathname} -> ${res.status}`);
-        return res;
-      }
-    : rawFetch;
+  let lastCarriedPayment = false;
+  const traced: Fetch = async (input, init) => {
+    const req = new Request(input as RequestInfo, init);
+    lastCarriedPayment = req.headers.has("payment-signature");
+    const res = await rawFetch(req);
+    if (process.env.TELEGRAPH_DEBUG) {
+      console.error(`[telegraph +${((Date.now() - t0) / 1000).toFixed(1)}s] ${lastCarriedPayment ? "paid " : "plain"} ${new URL(req.url).pathname} -> ${res.status}`);
+    }
+    return res;
+  };
 
   const payingFetch = wrapFetchWithPaymentFromConfig(traced, {
     schemes: [{ network: net.caip2, client: new ExactEvmScheme(account) }],
@@ -157,12 +179,26 @@ export function createPaidClient(opts: PaidClientOptions): TelegraphClient & { a
     async ask(intent, params, askOpts?: AskOptions): Promise<PaidAnswer> {
       clockChecked ??= assertClockOk(rawFetch, base);
       await clockChecked;
-      const send = () =>
-        payingFetch(askUrl(base, askOpts?.sellerId), {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ intent, params }),
-        });
+      const send = async () => {
+        try {
+          return await payingFetch(askUrl(base, askOpts?.sellerId), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ intent, params }),
+          });
+        } catch (err) {
+          if (!isTimeout(err)) throw err;
+          const secs = Math.round((opts.timeoutMs ?? REQUEST_TIMEOUT_MS) / 1000);
+          throw new TelegraphError(
+            lastCarriedPayment
+              ? `The seller didn't answer within ${secs} s after payment`
+              : `Telegraph didn't answer within ${secs} s`,
+            0,
+            null,
+            lastCarriedPayment,
+          );
+        }
+      };
       let res = await send();
       // A signed payment is now and then refused with a bare 402, with no pattern we could
       // find (same request succeeds alone). Nothing settles in that case (checked against
@@ -175,7 +211,13 @@ export function createPaidClient(opts: PaidClientOptions): TelegraphClient & { a
       const body = (await readJson(res)) as Record<string, unknown>;
       if (!res.ok) {
         const reason = typeof body === "object" && body && "error" in body ? String(body.error) : `HTTP ${res.status}`;
-        throw new TelegraphError(`Telegraph refused the request: ${reason}`, res.status, body);
+        const afterPaying = lastCarriedPayment && res.status !== 402;
+        throw new TelegraphError(
+          afterPaying ? `The request failed after paying: ${reason}` : `Telegraph refused the request: ${reason}`,
+          res.status,
+          body,
+          afterPaying,
+        );
       }
       const shape = body.result_shape === "intent" ? "intent" : "raw";
       const signalHash = typeof body.signal_hash === "string" ? body.signal_hash : undefined;
@@ -200,9 +242,9 @@ export function createPaidClient(opts: PaidClientOptions): TelegraphClient & { a
  * A client that buys nothing. It sends each request without payment, so the node
  * checks the intent name and params and answers with its price (HTTP 402).
  */
-export function createDryRunClient(opts: { baseUrl?: string; fetchImpl?: Fetch } = {}): TelegraphClient {
+export function createDryRunClient(opts: { baseUrl?: string; fetchImpl?: Fetch; timeoutMs?: number } = {}): TelegraphClient {
   const base = opts.baseUrl ?? TELEGRAPH_NODE;
-  const rawFetch = opts.fetchImpl ?? fetch;
+  const rawFetch = withTimeout(opts.fetchImpl ?? fetch, opts.timeoutMs ?? REQUEST_TIMEOUT_MS);
   return {
     sellers: (intent) => listSellers(rawFetch, base, intent),
     async ask(intent, params, askOpts?: AskOptions): Promise<PaidAnswer> {
@@ -210,6 +252,9 @@ export function createDryRunClient(opts: { baseUrl?: string; fetchImpl?: Fetch }
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ intent, params }),
+      }).catch((err: unknown) => {
+        if (isTimeout(err)) throw new TelegraphError(`Telegraph didn't answer within ${Math.round((opts.timeoutMs ?? REQUEST_TIMEOUT_MS) / 1000)} s`, 0, null);
+        throw err;
       });
       const body = (await readJson(res)) as { error?: string; accepts?: Array<{ price?: string }> };
       if (res.status !== 402) {

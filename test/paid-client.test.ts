@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generatePrivateKey } from "viem/accounts";
-import { createPaidClient } from "../lib/telegraph.js";
+import { TelegraphError, createPaidClient } from "../lib/telegraph.js";
 
 const CHALLENGE = {
   x402Version: 2,
@@ -71,6 +71,49 @@ describe("paying for a request", () => {
     const a = await client(node.fetchImpl).ask("WEATHER_FORECAST_VERIFY_GENERAL", { location: "Ausa", date: "2025-09-26" });
     expect(a.sellerName).toBe("TxLens");
     expect(node.paidAttempts()).toBe(3);
+  });
+
+  it("says a failure after paying may have been charged, and a refusal was not", async () => {
+    const afterPaying = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const req = new Request(input as RequestInfo, init);
+      if (req.method === "HEAD") return new Response(null, { status: 200, headers: { date: new Date().toUTCString() } });
+      if (!req.headers.get("payment-signature")) return paymentRequired();
+      return new Response("<html>origin error</html>", { status: 520 });
+    }) as typeof fetch;
+    const err = (await client(afterPaying)
+      .ask("WEATHER_FORECAST_VERIFY_GENERAL", { location: "Ausa", date: "2025-09-26" })
+      .then(() => null, (e: unknown) => e)) as TelegraphError;
+    expect(err.maybeCharged).toBe(true);
+    expect(err.message).toContain("failed after paying");
+
+    const refused = (await client(fakeNode(5).fetchImpl)
+      .ask("WEATHER_FORECAST_VERIFY_GENERAL", { location: "Ausa", date: "2025-09-26" })
+      .then(() => null, (e: unknown) => e)) as TelegraphError;
+    expect(refused.maybeCharged).toBe(false);
+  });
+
+  it("gives up on a stuck request instead of hanging, and says the cent may be lost", async () => {
+    const stuckAfterPaying = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const req = new Request(input as RequestInfo, init);
+      if (req.method === "HEAD") return new Response(null, { status: 200, headers: { date: new Date().toUTCString() } });
+      if (!req.headers.get("payment-signature")) return paymentRequired();
+      return new Promise<Response>((_, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason)));
+    }) as typeof fetch;
+    const slow = createPaidClient({
+      privateKey: generatePrivateKey(),
+      network: "base-sepolia",
+      baseUrl: "https://node.test",
+      fetchImpl: stuckAfterPaying,
+      retryDelayMs: 0,
+      timeoutMs: 50,
+    });
+    const started = Date.now();
+    const err = (await slow
+      .ask("WEATHER_FORECAST_VERIFY_GENERAL", { location: "Ausa", date: "2025-09-26" })
+      .then(() => null, (e: unknown) => e)) as TelegraphError;
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(err.message).toContain("didn't answer within");
+    expect(err.maybeCharged).toBe(true);
   });
 
   it("gives up after two retries", async () => {

@@ -114,18 +114,30 @@ Delivery awards go to the set of entries that covers the most distinct missions,
 | 17 Nov | First real paid purchase; first public update | purchase done 22 Nov (5 days late); no public update yet |
 | 20 Nov | Community showcase: post progress in issue #194 | |
 | 40% · Sun 22 Nov, 20:00 | Core flow live at the public URL (web page + Telegram bot) | page built and tested locally 26 Nov (real payments, phone width); not deployed yet. Telegram bot cut. |
-| 70% · Fri 27 Nov, 12:45 | Judge path on the live URL, real purchases. Feature freeze. | |
+| 70% · Fri 27 Nov, 12:45 | Judge path on the live URL, real purchases. Feature freeze. | done 26 Nov: live paid run, 2 receipts in 18 s. Phone sideways-scroll fix not deployed yet. |
 | 80% · Sun 29 Nov, 02:15 | Judge test done, fixes on the live URL | |
 | Deadline − 2 h · Wed 2 Dec, 03:29 | Submitted | |
 
 ## Judge-test findings
-- none yet
+
+Fresh-agent judge, 26 Nov, on the live URL at 375 px: **47/100** (technical 24.5/35, commercial 12.5/25, adoption 1/10, integration 3.5/5, reproducibility 3.5/5, growth 2/20). Finished the main flow and a failure case with real payments.
+
+- "0.2 mm vs NASA 5.47 mm, so the two agree" read as a fake check → agreement now "close" (within 3 mm or 25%) or "both light rain" (stated as such, never as a match) → tested; on live after the next push: no
+- Notice said "within 72 hours" after the window closed (a false line) → late notices now say "sent after 72 hours" and ask for the reason, in all languages → tested; on live: no
+- The demo opened on a red "LATE" → losses whose window closed days ago show as a calm "PAST case" with a line on using your own date → checked locally
+- Receipt scramble caused a misread → shortened to 0.4 s → checked locally
+- Hindi notice partly English; Latur farmers read Marathi → Marathi notice added; crops, causes and dates localised → checked locally
+- Only one seller ever seen → tested a NASA-based seller (SecondSky, 77031): 68 s then HTTP 520, and the cent was lost. Kept the ranked seller; the pitch no longer implies two sellers by default
+- Pitch overclaimed what a receipt proves → reworded: it proves which source said what, and when
+- No stated mainnet payer → commercial answer now names who would pay, marked as a plan
+- Also found while fixing: no timeout on Telegraph requests (a stuck connection hung a run for 35 s+) → 20 s per request, 10 s per free lookup; failures after paying now show "may be charged"
+- Adoption and growth (3/30) need the user: a real FPO / service-centre / agent conversation, updates 2 and 3, the video
 
 ## Links
-- Live (no sign-up): not deployed yet (Vercel, needs the user's account)
+- Live (no sign-up): https://fasal-saboot.vercel.app (Vercel, deployed 26 Nov)
 - Video:
 - Code: https://github.com/Sanchay117/fasal-saboot (first commit b1bdf28 not pushed as of 26 Nov)
-- Social post:
+- Social post: update 1 on X, 26 Nov: https://x.com/eepy_engineer/status/2125979579198398939
 
 ## Retro (after results)
 - Result:

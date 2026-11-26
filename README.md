@@ -2,6 +2,8 @@
 
 **For an insured farmer whose crop was just damaged: weather proof and a ready-to-send loss notice, inside the 72-hour window.**
 
+**Try it, no sign-up: https://fasal-saboot.vercel.app** · Code: this repo · [Tutorial: buy data through Telegraph](docs/TUTORIAL.md)
+
 Built for Telegraph Hackathon Season II (Apps & Agents, Mission 06: Resources & Agriculture). Runs on testnet. No paying customers yet.
 
 ## The problem
@@ -11,14 +13,14 @@ Under India's crop insurance scheme (PMFBY), a farmer hit by a local calamity su
 ## What it does
 
 1. The farmer gives a village, a date, a crop and what happened.
-2. An agent buys weather records for that place through Telegraph, at about $0.01 each, and checks every answer against NASA's free POWER data, an independent source. If an answer does not hold up, it buys a second opinion from a different seller. When no independent check exists yet, it says so.
-3. It returns the hours left, a plain verdict, and a notice in Hindi and English with a receipt for every record.
+2. An agent buys weather records for that place through Telegraph, at about $0.01 each, and checks every answer against NASA's free POWER data, a different model from the one the main seller uses (both are modelled weather, not rain gauges). If an answer does not hold up, it buys a second opinion from a different seller. When no independent check exists yet, it says so.
+3. It returns the hours left, a plain verdict, and a notice in Marathi, Hindi and English with a receipt for every record.
 
 The agent buys evidence and drafts. The farmer sends the notice. It never files anything and never holds the farmer's money.
 
 ## Try it
 
-Live page: _link coming once it is deployed_. Tap **Try a real case** to watch the agent buy two records for the 26 Sep 2025 flood at Ausa (Latur), with a receipt for each. No sign-up and no wallet needed: the page pays from a shared testnet wallet, capped at $0.06 per notice and a few runs per person per hour.
+Live page: **https://fasal-saboot.vercel.app**. Tap **Try a real past flood** to watch the agent buy two records for the 26 Sep 2025 flood at Ausa (Latur), with a receipt for each. No sign-up and no wallet needed: the page pays from a shared testnet wallet, capped at $0.06 per notice and a few runs per person per hour.
 
 ## Run it
 
@@ -61,6 +63,10 @@ npm test
 - Weather records cannot confirm hail. Photos are the evidence there.
 - The notice is a draft for the farmer to complete and send.
 - Requests to Telegraph are public, so the agent sends only the place and date.
+
+## Build your own
+
+[docs/TUTORIAL.md](docs/TUTORIAL.md) walks through buying a weather record through Telegraph from your own code in about 15 minutes: finding the intent, a free unpaid check, paying with x402, verifying the public record, and the gotchas we hit.
 
 ## How it is built
 

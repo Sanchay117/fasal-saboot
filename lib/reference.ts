@@ -1,4 +1,8 @@
 import { addDays } from "./deadline.js";
+import { withTimeout } from "./telegraph.js";
+
+/** Most a free weather or place lookup may take. */
+const REFERENCE_TIMEOUT_MS = 10_000;
 import type { Place, ReferenceDay, ReferenceWeather } from "./types.js";
 
 type Fetch = typeof fetch;
@@ -47,7 +51,8 @@ async function openMeteoRain(fetchImpl: Fetch, lat: number, lon: number, from: s
  * Open-Meteo and are labelled that way. Both are modelled weather on a grid tens of
  * kilometres wide, not a rain gauge in the field.
  */
-export function createReferenceWeather(fetchImpl: Fetch = fetch): ReferenceWeather {
+export function createReferenceWeather(baseFetch: Fetch = fetch): ReferenceWeather {
+  const fetchImpl = withTimeout(baseFetch, REFERENCE_TIMEOUT_MS);
   return {
     async days(lat, lon, from, to): Promise<ReferenceDay[]> {
       const nasa = await nasaPowerRain(fetchImpl, lat, lon, from, to).catch(() => new Map<string, number | null>());
@@ -79,7 +84,8 @@ export function sourceFamily(source: string | undefined): "open-meteo" | "nasa" 
 }
 
 /** Find places in India by village or town name. Returns the best matches first. */
-export async function findPlaces(name: string, fetchImpl: Fetch = fetch): Promise<Place[]> {
+export async function findPlaces(name: string, baseFetch: Fetch = fetch): Promise<Place[]> {
+  const fetchImpl = withTimeout(baseFetch, REFERENCE_TIMEOUT_MS);
   const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=5&countryCode=IN`;
   const res = await fetchImpl(url);
   if (!res.ok) throw new Error(`Place search is unavailable (HTTP ${res.status}).`);

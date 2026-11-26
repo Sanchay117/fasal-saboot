@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { createLimiter } from "../server/limits.js";
-import { validateRequest } from "../server/handler.js";
+import { parsePrivateKey, validateRequest } from "../server/handler.js";
+
+describe("reading the wallet key from the hosting dashboard", () => {
+  const hex = "ab".repeat(32);
+  it("accepts the usual pasting slips", () => {
+    for (const raw of [`0x${hex}`, ` 0x${hex}\n`, `"0x${hex}"`, `'0x${hex}'`, hex, `EVM_PRIVATE_KEY=0x${hex}`]) {
+      expect(parsePrivateKey(raw)).toEqual({ key: `0x${hex}` });
+    }
+  });
+  it("says whether the key is missing or malformed, without echoing it", () => {
+    expect(parsePrivateKey(undefined)).toEqual({ problem: "missing" });
+    expect(parsePrivateKey("   ")).toEqual({ problem: "missing" });
+    expect(parsePrivateKey("0x1234")).toEqual({ problem: "malformed" });
+  });
+});
 
 const TODAY = "2026-11-26";
 const AUSA = { name: "Ausa", district: "Latur", state: "Maharashtra", lat: 18.2473, lon: 76.4993 };

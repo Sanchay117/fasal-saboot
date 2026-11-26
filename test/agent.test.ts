@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gatherEvidence, planPurchases, rainAgrees, rainCategory } from "../lib/agent.js";
+import { compareRain, gatherEvidence, planPurchases, rainAgrees, rainCategory } from "../lib/agent.js";
 import { INTENT } from "../lib/config.js";
 import { reportingDeadline } from "../lib/deadline.js";
 import { draftNotice, noticeEvidence } from "../lib/notice.js";
@@ -75,6 +75,74 @@ describe("rain scale and cross-check", () => {
     expect(rainAgrees(0, 8)).toBe(true);
     expect(rainAgrees(0, 37)).toBe(false);
     expect(rainAgrees(120, 40)).toBe(false);
+  });
+});
+
+describe("comparing a paid figure with NASA", () => {
+  it("calls close figures a match", () => {
+    expect(compareRain(36.9, 38.44)).toBe("close");
+    expect(compareRain(70, 68)).toBe("close");
+    expect(compareRain(0, 0.2)).toBe("close");
+  });
+  it("never calls 0.2 mm and 5.47 mm a match, only both light rain", () => {
+    expect(compareRain(0.2, 5.47)).toBe("both_light");
+  });
+  it("calls different stories different", () => {
+    expect(compareRain(0, 37)).toBe("differ");
+    expect(compareRain(120, 40)).toBe("differ");
+  });
+});
+
+describe("the notice is honest about the deadline", () => {
+  it("says 'within 72 hours' only while the window is open", async () => {
+    const { client } = fakeTelegraph([{ id: "A", rain: 70 }]);
+    const open = await gatherEvidence(CLAIM, { telegraph: client, reference: reference({ "2025-09-25": 60, "2025-09-26": 68 }), now: NOW });
+    const n = draftNotice(open, NOW);
+    expect(n.english).toContain("within 72 hours");
+    expect(n.english).not.toContain("Reason for the delay");
+  });
+
+  it("says 'sent after 72 hours' and asks for the reason once it has closed, in every language", async () => {
+    const late = new Date("2025-10-05T00:00:00Z");
+    const { client } = fakeTelegraph([{ id: "A", rain: 70 }]);
+    const file = await gatherEvidence(CLAIM, { telegraph: client, reference: reference({ "2025-09-25": 60, "2025-09-26": 68 }), now: late });
+    const n = draftNotice(file, late);
+    expect(n.english).not.toContain("within 72 hours");
+    expect(n.english).toContain("sent after 72 hours");
+    expect(n.english).toContain("Reason for the delay");
+    expect(n.hindi).toContain("देरी का कारण");
+    expect(n.hindi).not.toContain("72 घंटे के भीतर");
+    expect(n.marathi).toContain("विलंबाचे कारण");
+    expect(n.marathi).not.toContain("72 तासांच्या आत");
+  });
+});
+
+describe("the notice in Hindi and Marathi", () => {
+  it("names the crop, cause and rain in the reader's language", async () => {
+    const { client } = fakeTelegraph([{ id: "A", rain: 70 }]);
+    const file = await gatherEvidence(
+      { ...CLAIM, crop: "Cotton" },
+      { telegraph: client, reference: reference({ "2025-09-25": 60, "2025-09-26": 68 }), now: NOW },
+    );
+    const n = draftNotice(file, NOW);
+    expect(n.marathi).toContain("पीक: कापूस (Cotton)");
+    expect(n.marathi).toContain("पूर (शेतात पाणी साचणे)");
+    expect(n.marathi).toContain("26 सप्टेंबर 2025");
+    expect(n.marathi).toContain("मुसळधार पाऊस");
+    expect(n.hindi).toContain("फसल: कपास (Cotton)");
+    expect(n.hindi).toContain("26 सितंबर 2025");
+  });
+
+  it("reports two different light-rain figures as such, not as a match", async () => {
+    const { client } = fakeTelegraph([{ id: "A", rain: 0.2 }]);
+    const file = await gatherEvidence(
+      { ...CLAIM, peril: "cloudburst" },
+      { telegraph: client, reference: reference({ "2025-09-26": 5.47 }), now: NOW },
+    );
+    const c = file.checks[0]!;
+    expect(c.agreement).toBe("both_light");
+    expect(c.summary).not.toContain("so the two agree");
+    expect(c.summary).toContain("both are light rain or less");
   });
 });
 
@@ -272,8 +340,26 @@ describe("gathering evidence", () => {
       { telegraph: client, reference: reference({ "2025-09-26": 68 }), now: NOW },
     );
     expect(file.checks[0]!.status).toBe("failed");
+    expect(file.checks[0]!.summary).toContain("Nothing was charged");
     expect(file.totalCostUsd).toBe(0);
     expect(file.verdict.level).toBe("cannot_confirm");
+  });
+
+  it("counts a failure after paying as a possible charge, and says so", async () => {
+    const client: TelegraphClient = {
+      sellers: async () => [],
+      ask: async () => {
+        throw Object.assign(new Error("The request failed after paying: HTTP 520"), { maybeCharged: true });
+      },
+    };
+    const file = await gatherEvidence(
+      { ...CLAIM, peril: "cloudburst" },
+      { telegraph: client, reference: reference({ "2025-09-26": 68 }), now: NOW },
+    );
+    expect(file.checks.map((c) => c.maybeCharged)).toEqual([true, true]);
+    expect(file.checks[0]!.summary).toContain("may be lost");
+    expect(file.checks[0]!.summary).not.toContain("Nothing was charged");
+    expect(file.totalCostUsd).toBe(0.02);
   });
 
   it("warns when the window has passed and when the crop is not covered for flooding", async () => {

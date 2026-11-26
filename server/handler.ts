@@ -20,17 +20,36 @@ const limiter = createLimiter({
   totalPerDay: Number(process.env.RUNS_PER_DAY) || 150,
 });
 
-type Mode = { kind: "paid"; client: TelegraphClient & { address: string } } | { kind: "dry"; client: TelegraphClient };
+type Mode =
+  | { kind: "paid"; client: TelegraphClient & { address: string } }
+  | { kind: "dry"; client: TelegraphClient; reason: KeyStatus };
+
+/** Why the server is or isn't paying. Never includes the key itself. */
+export type KeyStatus = "ok" | "missing" | "malformed" | "forced_dry_run";
+
+/**
+ * Read a private key pasted into a hosting dashboard, forgiving the usual slips:
+ * surrounding quotes or spaces, a trailing newline, a missing 0x, or the whole
+ * "EVM_PRIVATE_KEY=0x..." line pasted as the value.
+ */
+export function parsePrivateKey(raw: string | undefined): { key: `0x${string}` } | { problem: "missing" | "malformed" } {
+  if (!raw || !raw.trim()) return { problem: "missing" };
+  let k = raw.trim().replace(/^EVM_PRIVATE_KEY\s*=\s*/i, "").trim().replace(/^["']|["']$/g, "").trim();
+  if (/^[0-9a-fA-F]{64}$/.test(k)) k = `0x${k}`;
+  return /^0x[0-9a-fA-F]{64}$/.test(k) ? { key: k as `0x${string}` } : { problem: "malformed" };
+}
 
 let mode: Mode | null = null;
 function getMode(): Mode {
   if (mode) return mode;
-  const key = process.env.EVM_PRIVATE_KEY;
-  if (!process.env.FORCE_DRY_RUN && key && /^0x[0-9a-fA-F]{64}$/.test(key)) {
-    mode = { kind: "paid", client: createPaidClient({ privateKey: key as `0x${string}`, network: "base-sepolia" }) };
-  } else {
-    mode = { kind: "dry", client: createDryRunClient() };
+  if (process.env.FORCE_DRY_RUN) {
+    mode = { kind: "dry", client: createDryRunClient(), reason: "forced_dry_run" };
+    return mode;
   }
+  const parsed = parsePrivateKey(process.env.EVM_PRIVATE_KEY);
+  mode = "key" in parsed
+    ? { kind: "paid", client: createPaidClient({ privateKey: parsed.key, network: "base-sepolia" }) }
+    : { kind: "dry", client: createDryRunClient(), reason: parsed.problem };
   return mode;
 }
 
@@ -179,6 +198,7 @@ export async function handleStatus(_req: IncomingMessage, res: ServerResponse): 
   }
   sendJson(res, 200, {
     mode: m.kind,
+    keyStatus: m.kind === "paid" ? "ok" : m.reason,
     network: NETWORKS["base-sepolia"].label,
     wallet: m.kind === "paid" ? m.client.address : null,
     balanceUsdc: balance,
