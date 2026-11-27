@@ -19,6 +19,11 @@ if (!["flood", "dry"].includes(take)) {
   process.exit(1);
 }
 
+// The dry take needs a recent day still inside its 72-hour window: two days ago in India,
+// unless DRY_DATE (YYYY-MM-DD) says otherwise.
+const istDay = (offset) => new Date(Date.now() + 5.5 * 3600_000 + offset * 86400_000).toISOString().slice(0, 10);
+const date = take === "flood" ? "2025-09-26" : process.env.DRY_DATE || istDay(-2);
+
 const dir = join("video", "footage", take);
 await rm(dir, { recursive: true, force: true });
 await mkdir(dir, { recursive: true });
@@ -98,10 +103,10 @@ if (take === "flood") {
   await page.keyboard.press("Enter");
   mark("picked");
   await wait(700);
-  await page.$eval("#date", (el) => {
-    el.value = "2026-11-24";
+  await page.$eval("#date", (el, d) => {
+    el.value = d;
     el.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  }, date);
   mark("date");
   await wait(700);
   await page.tap('input[value="cloudburst"] + span');
@@ -169,6 +174,7 @@ await writeFile(
   JSON.stringify(
     {
       take,
+      date,
       site: SITE,
       size: { width: 780, height: 1688 },
       duration: (frames.at(-1)?.t ?? t0) - t0,

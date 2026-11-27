@@ -23,7 +23,12 @@ export async function create() {
   const ref1 = num(s1.summary, /says ([\d.]+) mm/) ?? "38.44";
   const ref2 = num(s2.summary, /says ([\d.]+) mm/) ?? "5.47";
   const seller1 = s1.seller ?? null;
-  const dryHours = dry.meta.result.deadline?.[0] ?? "2";
+  const dryHours = dry.meta.result.deadline?.[0] ?? "8";
+  // The dry take's date and why its check wasn't independent both come from the recording.
+  const dryDay = (month) => new Date(`${dry.meta.date ?? "2026-11-25"}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month, year: "numeric", timeZone: "UTC" });
+  const dryWhy = d1.sellerSource
+    ? `NASA publishes about 3 days late, so the only reference was ${d1.reference?.[0] ?? "Open-Meteo"}, the seller’s own source. The page says it couldn’t check it independently.`
+    : "NASA publishes about 3 days late, and this seller didn’t name its source, so the page doesn’t call the check independent.";
 
   // Narration (optional): each line is pinned to a moment, and scenes stretch so no line is cut off.
   const nar = narrator(await loadNarration("demo"));
@@ -283,16 +288,16 @@ export async function create() {
       await phone(ctx, dry, dryLine.at(t), PX, PY + (1 - ease.outQuint(seg(t, T.dry, T.dry + 0.8))) * 400, 1);
       const p = dryLine.piece(t);
       if (p?.label) badge(ctx, `▶▶ ${speedLabel(p.speed)} · ${p.label}`, PX + 20, PY + 860, "warn", seg(t, p.t0, p.t0 + 0.3), 18);
-      caption(ctx, t, T.dry + 0.3, tDryGo + 0.4, "A failure case", "A dry day, typed in by hand.", "Ausa, 24 November 2026, cloudburst. A farmer reporting damage that the records don’t back up.");
+      caption(ctx, t, T.dry + 0.3, tDryGo + 0.4, "A failure case", "A dry day, typed in by hand.", `Ausa, ${dryDay("long")}, cloudburst. A farmer reporting damage that the records don’t back up.`);
       caption(ctx, t, tDryGo + 0.4, tDryDone, "Hours left", `${dryHours} hours left to report.`, "Counted from the start of the day of the damage, so a notice sent in time is never late.");
       const c = life(t, tDryDone, T.why + 0.3, 0.4, 0.35);
       if (c > 0) {
         ctx.save();
         ctx.globalAlpha *= c;
-        kicker(ctx, "Rain on 24 Nov 2026", CX, 250, 1, { size: 20 });
+        kicker(ctx, `Rain on ${dryDay("short")}`, CX, 250, 1, { size: 20 });
         text(ctx, fig(d1, "0mm"), CX, 290, { family: F.mono, size: 150, weight: 500, p: seg(t, tDryDone, tDryDone + 0.4), spacing: -4 });
         words(ctx, "So it keeps weather out of the notice, instead of weakening the claim.", CX, 480, t, tDryDone + 0.6, { size: 48, maxWidth: CW });
-        text(ctx, "NASA publishes about 3 days late, and this seller didn’t name its source, so the page doesn’t call the check independent.", CX, 680, { size: 28, color: C.muted, maxWidth: CW - 60, lh: 1.45, p: seg(t, tDryDone + 2.2, tDryDone + 2.7) });
+        text(ctx, dryWhy, CX, 680, { size: 28, color: C.muted, maxWidth: CW - 60, lh: 1.45, p: seg(t, tDryDone + 2.2, tDryDone + 2.7) });
         ctx.restore();
       }
       ctx.restore();

@@ -1,4 +1,4 @@
-/** Causes of loss a farmer can report. See HACKATHON.md for the scheme rules behind them. */
+/** Causes of loss a farmer can report: the local calamities PMFBY covers. */
 export type Peril = "inundation" | "cloudburst" | "hailstorm" | "post_harvest_rain";
 
 export interface Place {

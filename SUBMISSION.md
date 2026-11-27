@@ -5,7 +5,7 @@ Drafts for the Season II form, the public posts and the bounties issue.
 - Live page: https://fasal-saboot.vercel.app
 - Update 1 on X (26 Nov): https://x.com/eepy_engineer/status/2125979579198398939
 
-Still to fill before submitting: `[VIDEO URL]`, `[YOUR GITHUB USERNAME]`, and the links to updates 2 and 3. The form's character limits weren't published as of 26 Nov; check each field when the form opens.
+Still to fill before submitting: the link to update 3. The form's character limits weren't published as of 26 Nov; check each field when the form opens.
 
 ---
 
@@ -17,7 +17,7 @@ Still to fill before submitting: `[VIDEO URL]`, `[YOUR GITHUB USERNAME]`, and th
 - **Team:** solo
 - **Working link:** https://fasal-saboot.vercel.app (no sign-up, no wallet; the page pays from a capped testnet wallet)
 - **Code:** https://github.com/Sanchay117/fasal-saboot
-- **GitHub username that starred the bounties repo:** [YOUR GITHUB USERNAME]
+- **GitHub username that starred the bounties repo:** Sanchay117 (star https://github.com/telegraphprotocol/bounties first)
 - **Network:** Base Sepolia testnet, test USDC
 
 ## 2. Tagline (15 words or fewer)
@@ -33,18 +33,18 @@ Still to fill before submitting: `[VIDEO URL]`, `[YOUR GITHUB USERNAME]`, and th
 > So I built Fasal Saboot ("crop proof"). Give the village and the date; get weather evidence and the notice.
 >
 > 1. Pick the village and the date of damage. Nothing else leaves the page.
-> 2. An agent buys that day's rain record through Telegraph for $0.01 and compares it with NASA's free POWER data, a different model. If the two tell different stories, the record stays out of the notice and the agent asks another seller.
+> 2. An agent buys the day's rain record through Telegraph for $0.01 (yesterday's, for damage today) and compares it with NASA's free POWER data, a different model. If the two tell different stories, the record stays out of the notice and the agent asks another seller that covers India. NASA runs about 3 days behind; until then, the page says the check isn't independent.
 > 3. You get the hours left, a plain verdict, and a notice in Marathi, Hindi and English with a public receipt for every record. If the 72 hours have passed, the notice says so and asks for the reason, rather than claiming it's on time.
 >
 > The agent buys evidence and drafts. The farmer sends the notice. It never files anything and never holds money.
 >
 > **Why Telegraph:** a receipt doesn't prove the rain fell. It proves which source said what, and when, and that the farmer didn't type the number in. Telegraph lets the agent buy that record from whichever seller ranks best, at a cent, with no data contract, and as better sellers join (station or satellite rainfall), the agent buys from them without new code.
 >
-> **Proof:** between 22 and 26 Nov the agent made 27 paid requests on Base Sepolia ($0.27 of test USDC), from the command line and the live page. For the 26 Sep 2025 flood at Ausa, Latur, the seller sold 36.9 mm of rain and NASA POWER says 38.44 mm ([public record](https://devnode.telegraphprotocol.com/engine/v1/signal/0x8a5022750453d7973ee593cb52e4d6c4790e1550f08253370fab3c2390bf4519)).
+> **Proof:** between 22 and 27 Nov the demo wallet made 53 payments of $0.01 test USDC on Base Sepolia, all public on the chain: from the command line, the live page, an outside review and tests of other sellers (a few paid for requests that then failed). For heavy rain at Ausa, Latur, on 26 Sep 2025, the seller sold 36.9 mm of rain and NASA POWER says 38.44 mm ([public record](https://devnode.telegraphprotocol.com/engine/v1/signal/0x8a5022750453d7973ee593cb52e4d6c4790e1550f08253370fab3c2390bf4519)).
 >
 > Testnet only. No customers yet.
 >
-> Try it, no sign-up: https://fasal-saboot.vercel.app · Video: [VIDEO URL] · Code: https://github.com/Sanchay117/fasal-saboot
+> Try it, no sign-up: https://fasal-saboot.vercel.app · Video: https://youtu.be/vxO2MnEy_Us · Code: https://github.com/Sanchay117/fasal-saboot
 
 ## 4. Commercial summary (the form's five questions)
 
@@ -58,12 +58,12 @@ It turns "it rained heavily" into a dated rainfall figure from a named source, w
 A live page on Base Sepolia testnet. Real paid requests through Telegraph, a NASA cross-check, a verdict, and a notice in Marathi, Hindi and English with copy and WhatsApp share. It does not file claims and has no customers. Demand is unconfirmed: we have not yet spoken to an insurer or a farmer organisation.
 
 **Why would someone adopt it?**
-About $0.02 of data per notice (measured by us, 22–26 Nov), with no subscription. Every number in the notice carries its source and a public receipt. It works on a phone and shares to WhatsApp, where farmers already are.
+$0.02–0.04 of data per notice (measured by us, 22–27 Nov), capped at $0.06, with no subscription. Every number in the notice carries its source and a public receipt. It works on a phone and shares to WhatsApp, where farmers already are.
 
 Who pays on mainnet: the two or three records cost about ₹2–3 per notice. The plan is for the person filing to cover it, such as a farmer organisation or service-centre operator as part of the help it already gives, or an insurer that wants checkable evidence with each report. This is a plan, not a confirmed arrangement.
 
 **How can someone try it?**
-Open https://fasal-saboot.vercel.app and tap **Try a real past flood**. In about 20 seconds the agent buys two rain records for the 26 Sep 2025 flood at Ausa, shows each receipt, and drafts the notice. Or pick any village in India and a recent date to see the hours left.
+Open https://fasal-saboot.vercel.app and tap **Try a real past flood**. In about 20 seconds the agent buys two rain records for heavy rain at Ausa on 26 Sep 2025, during the late-September Marathwada floods ([report](https://www.newsonair.gov.in/maharashtra-4-dead-houses-damaged-after-rain-havoc-in-marathwada)), shows each receipt, and drafts the notice. Or pick any village in India and a recent date to see the hours left.
 
 ## 5. What to try (judge path, and failure cases)
 
@@ -72,9 +72,10 @@ Open https://fasal-saboot.vercel.app and tap **Try a real past flood**. In about
 3. Switch the notice between Marathi, Hindi and English; copy it.
 
 Failure cases worth trying:
-- **A dry day:** village Ausa, date 21 Nov 2026, cloudburst. The records show no rain, so the agent keeps weather evidence out of the notice and says to check the date.
+- **A dry day:** village Ausa, date 25 Nov 2026, cloudburst. The records show no rain, so the agent keeps weather evidence out of the notice and says to check the date.
 - **Flooding on paddy:** the page warns that flooding isn't covered for paddy, sugarcane, jute and mesta.
-- **A place outside India, or a future date:** refused before anything is bought.
+- **A future date:** refused before anything is bought. **A place outside India** can't be picked on the page, and the server refuses one sent directly: before paying, it confirms the place with the place search.
+- **Damage today:** today's record isn't published yet, so the agent buys yesterday's and says to run again after midnight, when 48 hours are still left.
 - **Hail:** the agent says plainly that weather records can't confirm hail, and that photos are the evidence.
 
 ## 6. How to run it
@@ -94,7 +95,7 @@ FORCE_DRY_RUN=1 npm run dev
 Dry run: open http://localhost:5174; Telegraph checks and prices each request and nothing is bought. For real purchases, `npm run wallet:new`, get test USDC on **Base Sepolia** from https://faucet.circle.com, then `npm run dev`.
 
 - **Network:** Base Sepolia. Payment is per request with x402, $0.01 each.
-- **Spending limits:** $0.06 per notice, 6 runs per person per hour and 150 per day on the shared demo wallet, places in India only.
+- **Spending limits:** $0.06 per notice; 6 runs per hour from each address and 150 per day on the shared demo wallet (soft limits, kept in memory on each server instance); places in India only, confirmed with the place search before paying.
 - **Known limits:** reference weather is modelled on a grid tens of kilometres wide; NASA publishes about 3 days late, so a fresh loss may have no independent check (the page says so); weather can't confirm hail; no insurer has confirmed the notice format.
 
 ## 7. Evidence
@@ -116,7 +117,7 @@ From the live deployment (https://fasal-saboot.vercel.app, 26 Nov, 18 s end to e
 
 ## 8. Demo video (aim for 2:15; the rules allow 2–5 min)
 
-Screen recording of the live page on a phone-sized window, with plain narration.
+Made: `video/out/fasal-saboot-demo.mp4` (2:38, 1920×1080, AI voice narration), built by `video/` from real purchases on the live page. Upload it unlisted on YouTube and put the link in the form. The plan it was built from:
 
 | Time | On screen | Say |
 |---|---|---|
@@ -140,7 +141,7 @@ Screen recording of the live page on a phone-sized window, with plain narration.
 
 Reply with: "First paid lookup: 36.9 mm at Ausa, Latur on 26 Sep 2025. NASA says 38.4 mm. Public receipt: [signal link above]"
 
-**Update 2 (the page is live): post the day it deploys, with a 20-second screen recording**
+**Update 2 (the page is live, with the narrated clip): posted 27 Nov, https://x.com/eepy_engineer/status/2126255782153044461**
 
 > Fasal Saboot is live (testnet). Tap "Try a real past flood" and watch an agent buy rain records for a real 2025 flood through @Telegraphprotoc, one cent each, every one with a public receipt.
 >
@@ -162,7 +163,9 @@ Reply: "Code and the agent's cross-check: https://github.com/Sanchay117/fasal-sa
 
 All three posts are under 280 characters (274, 266, 276 with links counted as 23).
 
-## 10. Progress comment for issue #194 (post by 29 Nov, within 72 h of the claim)
+## 10. Progress comment for issue #194
+
+The bot only registers a claim when the whole comment is exactly `/claim`, with nothing after it (a `/claim` with anything after it is ignored). Post `/claim` alone, wait for "Claimed by @Sanchay117", then post this. After that, a `/progress` at least every 72 hours keeps the claim.
 
 ```markdown
 /progress Fasal Saboot now has a public page: https://fasal-saboot.vercel.app. No sign-up or wallet: "Try a real past flood" buys two rain records for the 26 Sep 2025 Ausa flood through Telegraph and shows each receipt.
@@ -170,28 +173,34 @@ All three posts are under 280 characters (274, 266, 276 with links counted as 23
 Since the claim:
 - Cross-check moved from Open-Meteo to NASA POWER, because the routed `WEATHER_FORECAST_VERIFY_GENERAL` seller uses Open-Meteo itself. Where NASA hasn't published yet (about 3 days), the record is labelled "not independently checked".
 - Failed requests (HTTP 522 and 525 from the node on 26 Nov) are retried once; refused x402 payments are retried up to twice and are never charged. A seller failure *after* payment can cost the cent on Base Sepolia, and the page now says "may be charged" instead of "not charged".
+- A check is only called independent when the seller names its source and that source differs from the reference. Otherwise the page says so.
 - Notice in Marathi, Hindi and English, with copy and WhatsApp share. Past the 72 hours, it says it is late and asks for the reason.
+- A narrated demo video and a 45-second clip, both recorded from real purchases on the live page.
 
-Next: judge test on the live page, demo video, submission.
+Next: publish the demo video, post what I learned, submit.
 ```
 
 ## 11. Seller feedback for the bounties repo (optional; counts as technical feedback)
 
-Draft issue: **[App] SATELLITE_IMAGERY_ANALYSIS_GENERAL: answer covers the last 30 days from today, not the date asked about**
+Draft issue: **[App] WEATHER_FORECAST_VERIFY_GENERAL: most listed sellers can't answer a past-rain question for India, and some charge before failing**
 
 ```markdown
 ### App / mission
-Fasal Saboot (Season II Apps & Agents, Mission 06 Resources & Agriculture). Drafts crop-loss notices with weather evidence bought through Telegraph.
+Fasal Saboot (Season II Apps & Agents, Mission 06 Resources & Agriculture). Drafts crop-loss notices with rain records bought through Telegraph: https://fasal-saboot.vercel.app
 
 ### What is supposed to work?
-A routed ask for satellite evidence near a flooded field around a given date:
-`{"intent":"SATELLITE_IMAGERY_ANALYSIS_GENERAL","params":{"location":"Ausa, Latur, Maharashtra, India","question":"Was a flood, storm or other severe weather event detected near here around 2025-09-26?"}}`
+An app that gets a doubtful rain figure asks a second seller on the same intent, by id:
+`POST /engine/v1/ask/{minerId}` with `{"location":"Ausa, Latur, Maharashtra, India","date":"2025-09-26"}`. The intent lists 30 sellers, so picking any of them should give a second opinion.
 
 ### What happened
-Paid answer on 22 Nov 2026 (Base Sepolia, wallet 0xA321F2AC92A2e1089Aeee5188D1873953DDBe3BB, signal https://devnode.telegraphprotocol.com/engine/v1/signal/0x3b05406ce95aa43e21a4831168ea76a5bba1aba76c05b708d8c3ac9d4b7896e2), from TxLens: "No open NASA-tracked natural events (wildfire, storm, flood, volcano) within 300 km in the last 30 days. Latest NASA GIBS true-colour imagery is dated 2026-11-21."
-
-The window is the 30 days before the request, not the date in the question, so any past date gets an answer about the present. The request has no date param in the canonical schema, so callers can't ask for one.
+On 27 Nov 2026 (Base Sepolia, wallet 0xA321F2AC92A2e1089Aeee5188D1873953DDBe3BB) I asked 8 sellers that looked like past-weather sellers:
+- Answered: SecondSky NASA Rainfall 77031 (38.44 mm, source named: NASA POWER), OathCast 64174 (36.9 mm, no source named), Pinpoint Weather 3672120 (36.9 mm, no source named).
+- Paid, then failed: SkyWire Original Recorded Weather 79448 ("no GHCN temperature station … within 50 km"), SkyWire Recorded Weather Verification 78131 ("a live weather reading … could not be retrieved"), Counterproof 731004 (UNKNOWN_PLACE for the full place name). Each cost $0.01.
+- Refused without charge (no_compatible_miner): Open-Meteo Historical (ERA5) 170039, Open-Meteo Archive Verify 76008.
+The list also includes air-quality, marine, flood-forecast and wind sellers, and ones covering only the US, Canada, Germany or Japan. Before this, our app took the first other seller listed; an outside reviewer's run paid a US-only seller and got UNSUPPORTED_LOCATION.
 
 ### Suggestion
-Add an optional `date` (or `start`/`end`) param to the schema, or say in the answer that the date in the question was ignored. Our app now only buys this check for losses inside the last 30 days.
+Publish coverage (countries, past vs forecast) per seller on the intent, so apps can filter before paying; refuse out-of-coverage requests before payment rather than after. Ask sellers to fill `source` (two of the three that answered left it empty, so a caller can't tell whether two answers are independent). Our app now keeps its own list of sellers that answered for India.
 ```
+
+Before filing, re-test the older satellite finding (answers covered the 30 days before the request, not the date asked about): an outside review on 27 Nov saw the seller answer for a window around the asked date, so it may be fixed.

@@ -222,7 +222,7 @@ function closeList() {
 function renderList() {
   list.innerHTML = results.length
     ? results.map((p, i) => `<li role="option" id="opt-${i}" data-i="${i}" aria-selected="${i === active}">${esc(p.name)}<small>${esc([p.district, p.state].filter(Boolean).join(", "))}</small></li>`).join("")
-    : `<li aria-disabled="true">No place in India by that name. Try the nearest town.</li>`;
+    : `<li aria-disabled="true">No place in India by that name. Type it in English letters, add the district ("Ausa, Latur"), or try the nearest town.</li>`;
   list.hidden = false;
   placeInput.setAttribute("aria-expanded", "true");
   placeInput.setAttribute("aria-activedescendant", active >= 0 ? `opt-${active}` : "");
@@ -284,6 +284,13 @@ $("claim").addEventListener("submit", (e) => {
   e.preventDefault();
   if (state.running) return;
   showError("");
+  // Typed a name without picking: take it if the search found only one place, or only one exact match.
+  if (!state.place && results.length) {
+    const typed = placeInput.value.split(",")[0].trim().toLowerCase();
+    const exact = results.filter((p) => p.name.toLowerCase() === typed);
+    if (results.length === 1) choose(0);
+    else if (exact.length === 1) choose(results.indexOf(exact[0]));
+  }
   if (!state.place) return showError("Pick your village or nearest town from the list.");
   if (!$("date").value) return showError("Enter the date the damage happened.");
   run({

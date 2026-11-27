@@ -6,7 +6,7 @@ How Fasal Saboot pays a cent for a rain record and checks it before trusting it.
 
 ## What you need
 
-- Node 20 or newer.
+- Node 22.9 or newer (the scripts use `--env-file-if-exists`).
 - A throwaway wallet. Never use a key that holds real money.
 - Test USDC on **Base Sepolia**, free from https://faucet.circle.com. Pick Base Sepolia: the faucet defaults to Ethereum Sepolia, which the node only accepts for escrow payments, not per-request ones (checked 22 Nov 2026).
 
@@ -76,7 +76,7 @@ That source matters. The seller Telegraph routed us to uses Open-Meteo, so check
 curl -s "https://power.larc.nasa.gov/api/temporal/daily/point?parameters=PRECTOTCORR&community=AG&latitude=18.2473&longitude=76.4993&start=20250926&end=20250926&format=JSON"
 ```
 
-NASA says 38.44 mm, so the two agree. NASA publishes about 3 days late; for newer dates, Fasal Saboot says the record couldn't be checked independently instead of pretending it was. If an answer disagrees with NASA, the app asks a different seller the same question (`POST /engine/v1/ask/{minerId}`).
+NASA says 38.44 mm, so the two agree. NASA publishes about 3 days late; for newer dates, Fasal Saboot says the record couldn't be checked independently instead of pretending it was. If an answer disagrees with NASA, the app asks another seller the same question (`POST /engine/v1/ask/{minerId}`). Choose those sellers by testing them: of the 30 sellers listed on this intent on 27 Nov, many cover only one country or aren't rain history, and only three answered for an Indian village.
 
 ## Gotchas we hit
 
@@ -90,6 +90,6 @@ NASA says 38.44 mm, so the two agree. NASA publishes about 3 days late; for newe
 
 ## Costs
 
-$0.01 per request. A full Fasal Saboot notice buys two or three records, so about $0.02–0.03, and the agent stops at $0.06.
+$0.01 per request. A full Fasal Saboot notice buys two to four records, so $0.02–0.04, and the agent stops at $0.06.
 
 The full client, with the clock check and retries, is [`lib/telegraph.ts`](../lib/telegraph.ts); the agent that decides what to buy and cross-checks it is [`lib/agent.ts`](../lib/agent.ts).

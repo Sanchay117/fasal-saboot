@@ -234,7 +234,7 @@ function draftIn(lang: NoticeLang, file: EvidenceFile, now: Date): string {
   const where = placeLine(p);
   const coords = `${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}`;
   const deadline = reportingDeadline(input.lossDate, now);
-  const when = lang === "english" ? deadline.label : numericIst(deadline.at);
+  const when = lang === "english" ? deadline.label : numericIst(new Date(deadline.at.getTime() - 60_000));
   const evidence = noticeEvidence(file);
 
   const checked = (c: EvidenceCheck) => {

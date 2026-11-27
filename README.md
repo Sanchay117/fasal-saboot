@@ -13,14 +13,14 @@ Under India's crop insurance scheme (PMFBY), a farmer hit by a local calamity su
 ## What it does
 
 1. The farmer gives a village, a date, a crop and what happened.
-2. An agent buys weather records for that place through Telegraph, at about $0.01 each, and checks every answer against NASA's free POWER data, a different model from the one the main seller uses (both are modelled weather, not rain gauges). If an answer does not hold up, it buys a second opinion from a different seller. When no independent check exists yet, it says so.
+2. An agent buys weather records for that place through Telegraph, at about $0.01 each, and checks each answer against NASA's free POWER data, a different model from the one the main seller uses (both are modelled weather, not rain gauges). If an answer does not hold up, it buys a second opinion from a seller known to cover India; one of them resells NASA's own figure, so it comes with a receipt. NASA publishes about 3 days late, and until then the page says a record couldn't be checked independently. For damage today it buys yesterday's record, since today's isn't out yet, and says to run again after midnight.
 3. It returns the hours left, a plain verdict, and a notice in Marathi, Hindi and English with a receipt for every record.
 
 The agent buys evidence and drafts. The farmer sends the notice. It never files anything and never holds the farmer's money.
 
 ## Try it
 
-Live page: **https://fasal-saboot.vercel.app**. Tap **Try a real past flood** to watch the agent buy two records for the 26 Sep 2025 flood at Ausa (Latur), with a receipt for each. No sign-up and no wallet needed: the page pays from a shared testnet wallet, capped at $0.06 per notice and a few runs per person per hour.
+Live page: **https://fasal-saboot.vercel.app**. Tap **Try a real past flood** to watch the agent buy two records for heavy rain at Ausa (Latur) on 26 Sep 2025, during the late-September floods in Marathwada ([report](https://www.newsonair.gov.in/maharashtra-4-dead-houses-damaged-after-rain-havoc-in-marathwada)), with a receipt for each. No sign-up and no wallet needed: the page pays from a shared testnet wallet, capped at $0.06 per notice and a few runs per hour from each address (soft limits, kept in memory on each server instance).
 
 ## Run it
 
@@ -28,7 +28,7 @@ Live page: **https://fasal-saboot.vercel.app**. Tap **Try a real past flood** to
 npm install
 ```
 
-The page, on http://localhost:5174. It pays from your wallet if `.env.local` has one; set `FORCE_DRY_RUN=1` to buy nothing:
+The page, on http://localhost:5174. It pays from your wallet if `.env.local` has one; set `FORCE_DRY_RUN=1` to buy nothing (in PowerShell: `$env:FORCE_DRY_RUN=1; npm run dev`):
 
 ```bash
 npm run dev
@@ -70,7 +70,7 @@ npm test
 
 ## How it is built
 
-TypeScript. `lib/agent.ts` decides what to buy and cross-checks it, `lib/telegraph.ts` pays per request with x402, `lib/notice.ts` drafts the notice. `server/handler.ts` runs the agent for the page and streams each step as it happens; `public/` is the page, plain HTML, CSS and JS with no build step. Planning notes are in [HACKATHON.md](HACKATHON.md).
+TypeScript. `lib/agent.ts` decides what to buy and cross-checks it, `lib/telegraph.ts` pays per request with x402, `lib/notice.ts` drafts the notice. `server/handler.ts` runs the agent for the page and streams each step as it happens; `public/` is the page, plain HTML, CSS and JS with no build step.
 
 ## Deploy (Vercel)
 
@@ -79,3 +79,7 @@ TypeScript. `lib/agent.ts` decides what to buy and cross-checks it, `lib/telegra
 ## Videos
 
 `video/` makes the demo and social videos with your installed Chrome; no ffmpeg needed. `npm run video:capture -- flood` (and `dry`) records the live page at phone size, making real testnet purchases. `npm run video:render -- x` or `-- demo` draws the motion graphics on a canvas, composites that footage, and encodes H.264 MP4 to `video/out/`. `npm run video:check -- demo 5,30,60` decodes the finished file, saves frames, and prints the audio's loudness over time. Narration is optional: put the lines in `video/narration-demo.json` or `video/narration-x.json`, then run `node video/tts.mjs demo` (or `x`) with `DEEPGRAM_KEY` set (or `DEEPGRAM_ENV_FILE` pointing at a `.env` that has it); the renderer places each line at its moment and stretches scenes to fit.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

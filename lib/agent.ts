@@ -33,6 +33,15 @@ const EXPECTED_PRICE_USD = 0.01;
 /** How far back the satellite seller looks for flood and storm events. */
 export const SATELLITE_WINDOW_DAYS = 30;
 
+/**
+ * Sellers to ask for a second opinion on a rain record, most useful first. Each answered
+ * a past-rain question for an Indian village when tested on 27 Nov 2026. SecondSky resells
+ * NASA POWER, so its answer puts NASA's figure behind a public receipt. Most other sellers
+ * on this intent cover only the US, Canada, Germany or Japan, or aren't rain history at all,
+ * so taking whichever seller is listed first wasted cents on refusals.
+ */
+export const RAIN_SECOND_OPINION_SELLERS = ["77031", "64174", "3672120"];
+
 /** Crops the scheme does not cover for flooding, because they grow in standing water. */
 const WATER_LOVING_CROPS = ["paddy", "rice", "sugarcane", "jute", "mesta"];
 
@@ -113,6 +122,7 @@ export function planPurchases(input: ClaimInput, today: string): Purchase[] {
   const plan: Purchase[] = [];
   const { lossDate, peril } = input;
 
+  const bothDays = peril === "inundation" || peril === "post_harvest_rain";
   if (lossDate < today) {
     plan.push({
       kind: "rain",
@@ -121,8 +131,18 @@ export function planPurchases(input: ClaimInput, today: string): Purchase[] {
       params: { location: where, date: lossDate },
       why: `To record how much rain fell at ${input.place.name} on ${formatDate(lossDate)}, the day of the damage.`,
     });
+  } else if (!bothDays) {
+    // Sellers only have finished days, so for damage today the latest record is yesterday's.
+    const dayBefore = addDays(lossDate, -1);
+    plan.push({
+      kind: "rain",
+      date: dayBefore,
+      intent: INTENT.pastWeather,
+      params: { location: where, date: dayBefore },
+      why: `Today's rain record isn't published until the day is over, so I checked ${formatDate(dayBefore)}, the day before.`,
+    });
   }
-  if (peril === "inundation" || peril === "post_harvest_rain") {
+  if (bothDays) {
     const dayBefore = addDays(lossDate, -1);
     plan.push({
       kind: "rain",
@@ -158,11 +178,22 @@ export function planPurchases(input: ClaimInput, today: string): Purchase[] {
   return plan;
 }
 
-function verdictFor(peril: Peril, rain: Array<{ date: string; mm: number }>, basis: string): { level: VerdictLevel; text: string } {
+function verdictFor(
+  peril: Peril,
+  rain: Array<{ date: string; mm: number }>,
+  basis: string,
+  /** The damage happened today, so the records are for earlier days only. */
+  sameDay = false,
+): { level: VerdictLevel; text: string } {
   if (rain.length === 0) {
+    const none =
+      "I could not get a rain record that held up for these dates, so the notice goes out without weather evidence. The steps above show what each seller said.";
     return {
       level: "cannot_confirm",
-      text: "I could not get a usable rain record for these dates, so the notice goes out without weather evidence.",
+      text:
+        peril === "hailstorm"
+          ? `Weather records do not record hail, and ${none.charAt(0).toLowerCase()}${none.slice(1)} Attach photos of the hail and the damaged crop; the photos are your main evidence.`
+          : none,
     };
   }
   const wettest = rain.reduce((a, b) => (b.mm > a.mm ? b : a));
@@ -185,10 +216,31 @@ function verdictFor(peril: Peril, rain: Array<{ date: string; mm: number }>, bas
       text: `${basis} show ${dayLine}${totalLine}. This shows it rained, but on its own it may not prove the damage. Attach photos of the field.`,
     };
   }
+  if (sameDay) {
+    // A dry yesterday says nothing against damage today, so don't tell the farmer to check the date.
+    return {
+      level: "contradicts",
+      text: `${basis} show almost no rain the day before: ${dayLine}. Today's record isn't out until the day is over, so this can't tell yet whether rain caused today's damage. I have left weather evidence out of the notice for now; run this again after midnight to add today's record.`,
+    };
+  }
   return {
     level: "contradicts",
     text: `${basis} show almost no rain: ${dayLine}${totalLine}. Check the date and the place. I have left weather evidence out of the notice, because it would work against your report.`,
   };
+}
+
+/**
+ * How the verdict describes the paid records it rests on. "Passed an independent cross-check"
+ * only when every record's source was named, differs from the reference, and came out close:
+ * two different light-rain figures tell the same story but are not a passed check.
+ */
+function basisFor(checks: EvidenceCheck[]): string {
+  const used = checks.filter((c) => c.status === "agrees" || c.status === "same_source");
+  if (used.some((c) => c.status === "same_source")) return "Paid records (not all could be checked independently)";
+  if (!used.every((c) => c.independent)) return "Paid records checked against the free reference";
+  return used.every((c) => c.agreement === "close")
+    ? "Paid records that passed an independent cross-check"
+    : "Paid records checked against an independent source";
 }
 
 /**
@@ -232,6 +284,11 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
     );
   } else {
     note(`You have about ${deadline.hoursLeft} hours left. Send the notice before ${deadline.label} to be safe.`);
+  }
+  if (input.lossDate === today && input.peril !== "hailstorm") {
+    warnings.push(
+      "Today's rain record is only published after the day is over. Run this again tomorrow to add it: at midnight you will still have 48 hours to report.",
+    );
   }
   if (input.peril === "inundation" && WATER_LOVING_CROPS.some((c) => input.crop.toLowerCase().includes(c))) {
     warnings.push(
@@ -336,7 +393,7 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
       } else if (sameSource) {
         status = "same_source";
         summary =
-          `${rainMm} mm of rain on ${formatDate(p.date)}${from}. The only reference for this day, ${ref!.source}, ` +
+          `${rainMm} mm of rain on ${formatDate(p.date)}${from}. The reference for this day, ${ref!.source}, ` +
           `is the same data, so it could not be checked independently.`;
       } else if ((agreement = compareRain(rainMm, referenceRainMm)) !== "differ") {
         status = "agrees";
@@ -410,32 +467,50 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
     }
     let first = await buy(p);
 
-    // A request that failed outright (node timeout, seller down) costs nothing, so try it once more.
+    // A failed request (node timeout, seller down) is worth one more try. A failure after paying
+    // may have cost its cent already, and that is counted against the cap.
     if (first.status === "failed" && hasTime() && (dryRun || canAfford())) {
-      first = await buy({ ...p, why: `The request in step ${first.step} failed and was not charged, so I tried it again.` });
+      first = await buy({
+        ...p,
+        why: first.maybeCharged
+          ? `The request in step ${first.step} failed after paying, so its cent may be lost. I tried it once more.`
+          : `The request in step ${first.step} failed and was not charged, so I tried it again.`,
+      });
     }
 
-    // A rain answer that is wrong or unreadable is worth one second opinion from another seller.
+    // A rain answer that is wrong or unreadable is worth a second opinion from a seller known to
+    // cover India. If that seller fails, one more is tried.
     if (p.kind === "rain" && (first.status === "contradicted" || first.status === "unreadable")) {
-      if (!hasTime()) {
-        outOfTime.push(`A second opinion on step ${first.step}.`);
+      const listed = await deps.telegraph.sellers(p.intent).catch(() => [] as string[]);
+      const candidates = RAIN_SECOND_OPINION_SELLERS.filter(
+        (id) => id !== first.sellerId && (listed.length === 0 || listed.includes(id)),
+      ).slice(0, 2);
+      if (!candidates.length) {
+        note(`No other seller known to cover India offers this check, so step ${first.step} stays out of the notice.`);
         continue;
       }
-      if (!canAfford()) {
-        skipped.push(`A second opinion on step ${first.step}.`);
-        continue;
+      for (const [i, next] of candidates.entries()) {
+        if (!hasTime()) {
+          outOfTime.push(`A second opinion on step ${first.step}.`);
+          break;
+        }
+        if (!canAfford()) {
+          skipped.push(`A second opinion on step ${first.step}.`);
+          break;
+        }
+        const second = await buy(
+          {
+            ...p,
+            why:
+              i === 0
+                ? `The answer in step ${first.step} did not hold up, so I asked a different seller the same question.`
+                : `That seller failed too, so I asked another one.`,
+          },
+          next,
+          first.step,
+        );
+        if (second.status !== "failed") break;
       }
-      const others = (await deps.telegraph.sellers(p.intent).catch(() => [])).filter((id) => id !== first.sellerId);
-      const next = others[0];
-      if (!next) {
-        note(`No other seller offers this check, so step ${first.step} stays out of the notice.`);
-        continue;
-      }
-      await buy(
-        { ...p, why: `The answer in step ${first.step} did not hold up, so I asked a different seller the same question.` },
-        next,
-        first.step,
-      );
     }
   }
   if (skipped.length) {
@@ -457,15 +532,7 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
     .filter((d) => typeof d.rainMm === "number")
     .map((d) => ({ date: d.date, mm: d.rainMm as number }));
   const verdict = accepted.length
-    ? verdictFor(
-        input.peril,
-        accepted,
-        checks.some((c) => c.status === "same_source")
-          ? "Paid records (not all could be checked independently)"
-          : checks.every((c) => c.status !== "agrees" || c.independent)
-            ? "Paid records that passed an independent cross-check"
-            : "Paid records that matched the free reference",
-      )
+    ? verdictFor(input.peril, accepted, basisFor(checks), input.lossDate === today)
     : dryRun
       ? verdictFor(input.peril, fromReference, "Free reference records (nothing was bought)")
       : verdictFor(input.peril, [], "");

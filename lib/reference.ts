@@ -83,24 +83,57 @@ export function sourceFamily(source: string | undefined): "open-meteo" | "nasa" 
   return "other";
 }
 
-/** Find places in India by village or town name. Returns the best matches first. */
-export async function findPlaces(name: string, baseFetch: Fetch = fetch): Promise<Place[]> {
+/**
+ * Find places in India by village or town name, best matches first. Also takes the name with
+ * its district or state, as people write it: "Ausa, Latur" or "Ausa Latur".
+ */
+export async function findPlaces(query: string, baseFetch: Fetch = fetch, count = 5): Promise<Place[]> {
   const fetchImpl = withTimeout(baseFetch, REFERENCE_TIMEOUT_MS);
-  const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=5&countryCode=IN`;
-  const res = await fetchImpl(url);
-  if (!res.ok) throw new Error(`Place search is unavailable (HTTP ${res.status}).`);
-  const body = (await res.json()) as {
-    results?: Array<{ name: string; latitude: number; longitude: number; admin1?: string; admin2?: string; country_code?: string }>;
+  const search = async (name: string, n: number): Promise<Place[]> => {
+    const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=${n}&countryCode=IN`;
+    const res = await fetchImpl(url);
+    if (!res.ok) throw new Error(`Place search is unavailable (HTTP ${res.status}).`);
+    const body = (await res.json()) as {
+      results?: Array<{ name: string; latitude: number; longitude: number; admin1?: string; admin2?: string; country_code?: string }>;
+    };
+    return (body.results ?? [])
+      .filter((r) => r.country_code === "IN")
+      .map((r) => ({
+        name: r.name,
+        district: r.admin2?.replace(/ District$/i, ""),
+        state: r.admin1,
+        lat: r.latitude,
+        lon: r.longitude,
+      }));
   };
-  return (body.results ?? [])
-    .filter((r) => r.country_code === "IN")
-    .map((r) => ({
-      name: r.name,
-      district: r.admin2?.replace(/ District$/i, ""),
-      state: r.admin1,
-      lat: r.latitude,
-      lon: r.longitude,
-    }));
+
+  const parts = query.split(",").map((s) => s.trim()).filter(Boolean);
+  let name = parts[0] ?? query.trim();
+  let hint = parts.slice(1).join(" ");
+  let found = await search(name, hint ? 20 : count);
+  // "Ausa Latur": nothing by the whole phrase, so try the last word as the district or state.
+  if (!found.length && !hint && /\s/.test(name)) {
+    const words = name.split(/\s+/);
+    hint = words.pop()!;
+    name = words.join(" ");
+    found = await search(name, 20);
+  }
+  if (hint) {
+    const h = hint.toLowerCase();
+    const narrowed = found.filter((p) => [p.district, p.state].some((x) => x?.toLowerCase().includes(h)));
+    if (narrowed.length) found = narrowed;
+  }
+  return found.slice(0, count);
+}
+
+/**
+ * Is this a place the search knows in India, within about 2 km of the given point?
+ * The page only offers places from the search, but a request can be sent without the page,
+ * and the shared test wallet should only pay for Indian places.
+ */
+export async function isKnownIndianPlace(place: Place, baseFetch: Fetch = fetch): Promise<boolean> {
+  const found = await findPlaces(place.name, baseFetch, 20);
+  return found.some((p) => Math.abs(p.lat - place.lat) < 0.02 && Math.abs(p.lon - place.lon) < 0.02);
 }
 
 /** The place as one line a seller can resolve: "Ausa, Latur, Maharashtra, India". */

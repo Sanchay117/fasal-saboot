@@ -2,6 +2,7 @@
   "name": "fasal-saboot",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "An agent that buys weather evidence through Telegraph and drafts a crop-loss notice inside the 72-hour window.",
   "engines": {

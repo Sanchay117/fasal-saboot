@@ -3,7 +3,7 @@ import { gatherEvidence } from "../lib/agent.js";
 import { DEFAULT_SPEND_CAP_USD, NETWORKS } from "../lib/config.js";
 import { addDays, isIsoDate, reportingDeadline, todayInIndia } from "../lib/deadline.js";
 import { draftNotice } from "../lib/notice.js";
-import { createReferenceWeather, findPlaces } from "../lib/reference.js";
+import { createReferenceWeather, findPlaces, isKnownIndianPlace } from "../lib/reference.js";
 import { createDryRunClient, createPaidClient } from "../lib/telegraph.js";
 import type { AgentEvent, Peril, Place, TelegraphClient } from "../lib/types.js";
 import { usdcBalance } from "../lib/wallet.js";
@@ -12,7 +12,7 @@ import { createLimiter } from "./limits.js";
 const PERILS: Peril[] = ["inundation", "cloudburst", "hailstorm", "post_harvest_rain"];
 const EARLIEST_DATE = "2020-01-01";
 
-/** Rough box around India, so the shared wallet only pays for Indian places. */
+/** Rough box around India: a cheap first filter. Paid runs also confirm the place with the search. */
 const INDIA = { latMin: 6, latMax: 37.6, lonMin: 68, lonMax: 97.5 };
 
 const limiter = createLimiter({
@@ -129,6 +129,11 @@ export async function handleEvidence(req: IncomingMessage, res: ServerResponse):
 
   const m = getMode();
   if (m.kind === "paid") {
+    // The box check above is rough (it takes in Nepal and Bangladesh), so before paying,
+    // confirm the place is one the search knows in India.
+    const known = await isKnownIndianPlace(checked.ok.place).catch(() => null);
+    if (known === null) return sendJson(res, 502, { error: "Place search is unavailable right now, so nothing was bought. Try again in a minute." });
+    if (!known) return sendJson(res, 400, { error: "This demo only covers places in India. Pick your village or nearest town from the list." });
     const refusal = limiter.take(clientKey(req), now.getTime());
     if (refusal) return sendJson(res, 429, { error: refusal });
   }

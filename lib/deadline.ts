@@ -27,7 +27,7 @@ export interface Deadline {
   /** Whole hours left, never below zero. */
   hoursLeft: number;
   passed: boolean;
-  /** "19 Nov 2026, 12:00 AM IST" */
+  /** "18 Nov 2026, 11:59 PM IST": the last minute before the deadline, so the date can't be misread. */
   label: string;
 }
 
@@ -44,7 +44,8 @@ export function reportingDeadline(lossDate: string, now: Date): Deadline {
     at,
     hoursLeft: Math.max(0, Math.floor(msLeft / HOUR_MS)),
     passed: msLeft <= 0,
-    label: formatIst(at),
+    // "12:00 AM on 29 Nov" reads as "during 29 Nov"; "11:59 PM on 28 Nov" can't be misread.
+    label: formatIst(new Date(at.getTime() - 60_000)),
   };
 }
 

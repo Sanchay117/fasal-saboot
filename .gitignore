@@ -10,3 +10,6 @@ api/_server.mjs
 video/footage/
 video/out/
 video/audio/
+
+# Planning notes, kept local
+HACKATHON.md
