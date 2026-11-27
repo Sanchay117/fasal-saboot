@@ -1,45 +1,8 @@
-// Demo video: 1920x1080, about 2:08, captions plus real footage of the live page.
+// Demo video: 1920x1080, about 2.5 min, narration and captions over real footage of the live page.
 import {
-  C, F, Footage, background, badge, card, cover, ease, grain, kicker, life, lightning, loadImage, phone,
-  rule, scrambled, seg, short, tapRipple, text, vignette, words,
+  C, F, Footage, background, badge, card, cover, ease, fit, grain, kicker, life, lightning, loadImage, loadNarration,
+  narrator, phone, rule, scrambled, seg, short, speedLabel, tapRipple, text, timeline, vignette, words,
 } from "./engine.js";
-
-/** Map video time to footage time through pieces played at different speeds. */
-function timeline(start, pieces) {
-  const out = [];
-  let t = start;
-  for (const [f0, f1, speed = 1, label = null] of pieces) {
-    const dur = (f1 - f0) / speed;
-    out.push({ t0: t, t1: t + dur, f0, f1, speed, label });
-    t += dur;
-  }
-  return {
-    end: t,
-    pieces: out,
-    at(tt) {
-      const p = out.find((s) => tt < s.t1) ?? out[out.length - 1];
-      return p.f0 + (Math.min(tt, p.t1) - p.t0) * p.speed;
-    },
-    piece(tt) {
-      return out.find((s) => tt >= s.t0 && tt < s.t1) ?? null;
-    },
-  };
-}
-
-/** Narration clips from video/audio/<name>/index.json, with exact lengths. Empty if there are none. */
-async function loadNarration(name) {
-  const res = await fetch(`/audio/${name}/index.json`).catch(() => null);
-  if (!res?.ok) return {};
-  const { lines } = await res.json();
-  const ac = new OfflineAudioContext(1, 1, 48000);
-  const out = {};
-  for (const l of lines) {
-    const url = `/audio/${name}/${l.file}`;
-    const buf = await ac.decodeAudioData(await (await fetch(url)).arrayBuffer());
-    out[l.key] = { url, seconds: buf.duration };
-  }
-  return out;
-}
 
 const num = (s, re) => {
   const m = String(s ?? "").match(re);
@@ -63,28 +26,17 @@ export async function create() {
   const dryHours = dry.meta.result.deadline?.[0] ?? "2";
 
   // Narration (optional): each line is pinned to a moment, and scenes stretch so no line is cut off.
-  const voice = await loadNarration("demo");
-  const audio = [];
-  let cursor = 0;
-  const GAP = 0.35;
-  const say = (key, earliest) => {
-    const v = voice[key];
-    if (!v) return;
-    const at = Math.max(earliest, cursor);
-    audio.push({ url: v.url, at, key });
-    cursor = at + v.seconds + GAP;
-  };
-  // A footage piece played over a set length of video: [from, to, videoSeconds, label].
-  const fit = (pieces) => pieces.map(([f0, f1, secs, label]) => [f0, f1, (f1 - f0) / secs, label]);
-  const speedLabel = (s) => `${s >= 1 ? s.toFixed(1) : s.toFixed(2)}×`;
+  const nar = narrator(await loadNarration("demo"));
+  const say = (key, earliest) => nar.say(key, earliest);
+  const audio = nar.audio;
 
   const T = { title: 0 };
   say("title", 0.8);
-  T.problem = Math.max(9, cursor + 0.5);
+  T.problem = Math.max(9, nar.cursor + 0.5);
   say("problem", T.problem + 0.5);
-  T.how = Math.max(T.problem + 16, cursor + 0.5);
+  T.how = Math.max(T.problem + 16, nar.cursor + 0.5);
   say("how", T.how + 0.4);
-  T.live = Math.max(T.how + 13, cursor + 0.5);
+  T.live = Math.max(T.how + 13, nar.cursor + 0.5);
   const live = timeline(T.live, fit([
     [fm("tap") - 1.6, fm("buying1") + 1.0, 3.4],
     [fm("buying1") + 1.0, fm("check1") - 0.2, 6.0, "payment settling on Base Sepolia"],
@@ -98,15 +50,15 @@ export async function create() {
   say("live.check1", L[2].t0 + 0.3);
   say("live.buy2", L[3].t0);
   say("live.check2", L[4].t0 + 0.3);
-  T.receipt = Math.max(live.end, cursor + 0.3);
+  T.receipt = Math.max(live.end, nar.cursor + 0.3);
   say("receipt", T.receipt + 0.6);
-  T.notice = Math.max(T.receipt + 14, cursor + 0.5);
+  T.notice = Math.max(T.receipt + 14, nar.cursor + 0.5);
   const notice = timeline(T.notice, [
     [fm("notice") - 0.4, fm("marathi") + 2.4, 0.6],
     [fm("marathi") + 2.4, flood.meta.duration, 1],
   ]);
   say("notice", T.notice + 0.5);
-  T.dry = Math.max(notice.end, T.notice + 13, cursor + 0.5) + 0.3;
+  T.dry = Math.max(notice.end, T.notice + 13, nar.cursor + 0.5) + 0.3;
   const dryLine = timeline(T.dry, [
     [dm("form") - 0.4, dm("go") + 0.8, 1],
     [dm("go") + 0.8, dm("done") - 0.2, 2.5, "payment settling"],
@@ -118,11 +70,11 @@ export async function create() {
   say("dry.open", T.dry + 0.4);
   say("dry.go", tDryGo + 0.6);
   say("dry.done", tDryDone + 0.3);
-  T.why = Math.max(dryLine.end, cursor + 0.5) + 0.3;
+  T.why = Math.max(dryLine.end, nar.cursor + 0.5) + 0.3;
   say("why", T.why + 0.5);
-  T.end = Math.max(T.why + 16, cursor + 0.6);
+  T.end = Math.max(T.why + 16, nar.cursor + 0.6);
   say("end", T.end + 1.0);
-  const duration = Math.max(T.end + 10, cursor + 1.5);
+  const duration = Math.max(T.end + 10, nar.cursor + 1.5);
 
   // Live-demo caption moments, in video time.
   const tTap = L[0].t0 + 1.6 / L[0].speed;
@@ -395,14 +347,14 @@ export async function create() {
       }
       kicker(ctx, "Code and tutorial: github.com/Sanchay117/fasal-saboot", W / 2, 730, seg(t, T.end + 1.3, T.end + 1.8), { size: 22, align: "center" });
       kicker(ctx, "Built on Telegraph · Base Sepolia testnet · Telegraph Hackathon Season II", W / 2, 780, seg(t, T.end + 1.5, T.end + 2.0), { size: 20, align: "center", color: C.faint });
-      if (audio.length) kicker(ctx, "Narration: AI voice (Deepgram Aura) · rain and thunder synthesised", W / 2, 820, seg(t, T.end + 1.7, T.end + 2.2), { size: 16, align: "center", color: C.faint });
+      if (audio.length) kicker(ctx, "Narration: AI voice (Deepgram Aura)", W / 2, 820, seg(t, T.end + 1.7, T.end + 2.2), { size: 16, align: "center", color: C.faint });
       ctx.restore();
     }
 
     vignette(ctx, W, H, 0.45);
-    grain(ctx, W, H, frame, 0.05);
+    grain(ctx, W, H, frame);
   }
 
-  const thunder = [2.2, T.problem + 1.0, T.end + 1.2];
-  return { width: W, height: H, fps, duration, bitrate: 7_000_000, draw, T, audio, rain: audio.length ? 0.018 : 0, thunder: audio.length ? thunder : [] };
+
+  return { width: W, height: H, fps, duration, bitrate: 7_000_000, draw, T, audio };
 }

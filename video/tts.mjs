@@ -47,8 +47,8 @@ if (cmd === "voices") {
     // 16-bit mono at 48 kHz: data bytes / 96000 = seconds (header is 44 bytes).
     const seconds = (wav.length - 44) / 96000;
     out.push({ ...line, file, seconds: +seconds.toFixed(2) });
-    const room = line.until ? line.until - line.at : null;
-    console.log(`${file}  at ${String(line.at).padStart(6)}s  ${seconds.toFixed(2)}s${room ? `  (room ${room.toFixed(1)}s${seconds > room ? "  TOO LONG" : ""})` : ""}  ${line.text.slice(0, 60)}`);
+    // Scene timing comes from the comp, which reads these lengths, so no line can overrun.
+    console.log(`${file}  ${seconds.toFixed(2).padStart(6)}s  ${line.key.padEnd(12)} ${line.text.slice(0, 60)}`);
   }
   await writeFile(join(dir, "index.json"), JSON.stringify({ voice, lines: out }, null, 1));
 } else {

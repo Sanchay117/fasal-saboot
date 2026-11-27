@@ -43,22 +43,7 @@
 
     const SR = 48000;
 
-    /** White noise, for the rain bed and thunder. Deterministic. */
-    function noise(ac, seconds) {
-      const buf = ac.createBuffer(1, Math.ceil(seconds * SR), SR);
-      const d = buf.getChannelData(0);
-      let s = 12345;
-      for (let i = 0; i < d.length; i++) {
-        s = (s * 1664525 + 1013904223) >>> 0;
-        d[i] = s / 2147483648 - 1;
-      }
-      return buf;
-    }
-
-    /**
-     * The soundtrack: narration clips at their times, a faint rain bed, and a low rumble
-     * after each lightning flash. Everything is synthesised except the voice.
-     */
+    /** The soundtrack: each narration clip at its time, through a gentle limiter. Voice only. */
     async function mix(comp) {
       const len = Math.ceil(comp.duration * SR);
       const ac = new OfflineAudioContext(2, len, SR);
@@ -81,49 +66,14 @@
         src.connect(g).connect(master);
         src.start(a.at);
       }
-
-      if (comp.rain) {
-        const src = ac.createBufferSource();
-        src.buffer = noise(ac, 4);
-        src.loop = true;
-        const hp = ac.createBiquadFilter();
-        hp.type = "highpass";
-        hp.frequency.value = 600;
-        const lp = ac.createBiquadFilter();
-        lp.type = "lowpass";
-        lp.frequency.value = 2800;
-        const g = ac.createGain();
-        g.gain.setValueAtTime(0, 0);
-        g.gain.linearRampToValueAtTime(comp.rain, 2.5);
-        g.gain.setValueAtTime(comp.rain, Math.max(2.5, comp.duration - 2.5));
-        g.gain.linearRampToValueAtTime(0, comp.duration);
-        src.connect(hp).connect(lp).connect(g).connect(master);
-        src.start(0);
-      }
-
-      for (const t of comp.thunder ?? []) {
-        const src = ac.createBufferSource();
-        src.buffer = noise(ac, 4);
-        const lp = ac.createBiquadFilter();
-        lp.type = "lowpass";
-        lp.frequency.value = 160;
-        const g = ac.createGain();
-        const at = t + 0.5;
-        g.gain.setValueAtTime(0, at);
-        g.gain.linearRampToValueAtTime(0.55, at + 0.25);
-        g.gain.exponentialRampToValueAtTime(0.001, at + 3.6);
-        src.connect(lp).connect(g).connect(master);
-        src.start(at);
-        src.stop(at + 3.8);
-      }
       return ac.startRendering();
     }
 
-    // The whole composition, encoded to H.264 (+ AAC audio when it has a soundtrack) and saved as MP4.
+    // The whole composition, encoded to H.264 (+ AAC audio when it has narration) and saved as MP4.
     window.renderVideo = async (name) => {
       const { comp, ctx } = await setup(name);
       const { width, height, fps, duration } = comp;
-      const withAudio = Boolean(comp.audio?.length || comp.rain || comp.thunder?.length);
+      const withAudio = Boolean(comp.audio?.length);
       const muxer = new Muxer({
         target: new ArrayBufferTarget(),
         video: { codec: "avc", width, height, frameRate: fps },

@@ -152,8 +152,11 @@ export function background(ctx, W, H) {
 }
 
 let grainTile = null;
-/** Moving film grain over everything. */
-export function grain(ctx, W, H, frame, alpha = 0.07) {
+/**
+ * A light, still paper grain over everything. It doesn't move between frames: moving grain
+ * reads as TV static once the video is compressed.
+ */
+export function grain(ctx, W, H, _frame, alpha = 0.03) {
   if (!grainTile) {
     grainTile = document.createElement("canvas");
     grainTile.width = grainTile.height = 256;
@@ -167,11 +170,9 @@ export function grain(ctx, W, H, frame, alpha = 0.07) {
     }
     g.putImageData(img, 0, 0);
   }
-  const r = rand(frame + 1);
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.globalCompositeOperation = "overlay";
-  ctx.translate(-Math.floor(r() * 256), -Math.floor(r() * 256));
   ctx.fillStyle = ctx.createPattern(grainTile, "repeat");
   ctx.fillRect(0, 0, W + 256, H + 256);
   ctx.restore();
@@ -379,6 +380,75 @@ export function rule(ctx, x, y, w, p, color = C.accent, thickness = 2) {
   if (p <= 0) return;
   ctx.fillStyle = color;
   ctx.fillRect(x, y, w * ease.out(clamp(p)), thickness);
+}
+
+// ---------- narration and timing ----------
+
+/**
+ * Map video time to footage time through pieces. Each piece is [from, to, speed, label]:
+ * footage `from`..`to` plays at `speed` (2 = twice as fast).
+ */
+export function timeline(start, pieces) {
+  const out = [];
+  let t = start;
+  for (const [f0, f1, speed = 1, label = null] of pieces) {
+    const dur = (f1 - f0) / speed;
+    out.push({ t0: t, t1: t + dur, f0, f1, speed, label });
+    t += dur;
+  }
+  return {
+    end: t,
+    pieces: out,
+    at(tt) {
+      const p = out.find((s) => tt < s.t1) ?? out[out.length - 1];
+      return p.f0 + (Math.min(tt, p.t1) - p.t0) * p.speed;
+    },
+    piece(tt) {
+      return out.find((s) => tt >= s.t0 && tt < s.t1) ?? null;
+    },
+  };
+}
+
+/** Turn [from, to, videoSeconds, label] pieces into timeline pieces with the speed that fits. */
+export const fit = (pieces) => pieces.map(([f0, f1, secs, label]) => [f0, f1, (f1 - f0) / secs, label]);
+
+export const speedLabel = (s) => `${s >= 1 ? s.toFixed(1) : s.toFixed(2)}×`;
+
+/** Narration clips from video/audio/<name>/index.json, with exact lengths. Empty if there are none. */
+export async function loadNarration(name) {
+  const res = await fetch(`/audio/${name}/index.json`).catch(() => null);
+  if (!res?.ok) return {};
+  const { lines } = await res.json();
+  const ac = new OfflineAudioContext(1, 1, 48000);
+  const out = {};
+  for (const l of lines) {
+    const url = `/audio/${name}/${l.file}`;
+    const buf = await ac.decodeAudioData(await (await fetch(url)).arrayBuffer());
+    out[l.key] = { url, seconds: buf.duration };
+  }
+  return out;
+}
+
+/**
+ * A narration schedule. `say(key, earliest)` places a line no earlier than `earliest` and
+ * never over the previous one; `cursor` is when the voice is free again; `len(key)` is a line's length.
+ */
+export function narrator(voice, gap = 0.35) {
+  const audio = [];
+  const n = {
+    audio,
+    cursor: 0,
+    len: (key) => voice[key]?.seconds ?? 0,
+    say(key, earliest) {
+      const v = voice[key];
+      if (!v) return earliest;
+      const at = Math.max(earliest, n.cursor);
+      audio.push({ url: v.url, at, key });
+      n.cursor = at + v.seconds + gap;
+      return at;
+    },
+  };
+  return n;
 }
 
 export const short = (h, a = 10, b = 8) => (h && h.length > a + b + 1 ? `${h.slice(0, a)}…${h.slice(-b)}` : h ?? "");

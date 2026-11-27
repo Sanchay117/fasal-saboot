@@ -112,7 +112,19 @@ try {
         }
         perSec.push({ rms: 20 * Math.log10(Math.sqrt(sum / ab.sampleRate) + 1e-9), peak });
       }
-      audio = { duration: ab.duration, channels: ab.numberOfChannels, perSec };
+      // The floor: the quietest 50 ms anywhere. Pauses between lines should be near silent;
+      // a background bed (hiss, rain) would hold this around -40 dB.
+      const win = Math.round(ab.sampleRate * 0.05);
+      let floor = Infinity, quiet = 0, windows = 0;
+      for (let i = 0; i + win <= ch.length; i += win) {
+        let sum = 0;
+        for (let j = i; j < i + win; j++) sum += ch[j] * ch[j];
+        const db = 20 * Math.log10(Math.sqrt(sum / win) + 1e-9);
+        floor = Math.min(floor, db);
+        if (db < -60) quiet++;
+        windows++;
+      }
+      audio = { duration: ab.duration, channels: ab.numberOfChannels, perSec, floor, quietShare: quiet / windows };
     } catch {
       audio = null;
     }
@@ -124,7 +136,7 @@ try {
     const peak = Math.max(...a.perSec.map((s) => s.peak));
     const blocks = " ▁▂▃▄▅▆▇█";
     const bar = a.perSec.map((s) => blocks[Math.max(0, Math.min(8, Math.round((s.rms + 60) / 6)))]).join("");
-    console.log(`audio: ${a.channels} ch, ${a.duration.toFixed(2)} s, peak ${(20 * Math.log10(peak)).toFixed(1)} dBFS${peak >= 0.999 ? " (CLIPPING)" : ""}`);
+    console.log(`audio: ${a.channels} ch, ${a.duration.toFixed(2)} s, peak ${(20 * Math.log10(peak)).toFixed(1)} dBFS${peak >= 0.999 ? " (CLIPPING)" : ""}, floor ${a.floor.toFixed(0)} dBFS, ${Math.round(a.quietShare * 100)}% of the time below -60 dB`);
     for (let i = 0; i < bar.length; i += 60) console.log(`  ${String(i).padStart(4)}s ${bar.slice(i, i + 60)}`);
   } else console.log("audio: none");
 } finally {

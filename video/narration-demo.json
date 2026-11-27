@@ -1,20 +1,65 @@
 {
-  "voice": "aura-2-harmonia-en",
+  "voice": "aura-2-thalia-en",
   "lines": [
-    { "key": "title", "text": "Fasal Saboot. Crop-loss proof, in seventy-two hours." },
-    { "key": "problem", "text": "A soybean farmer in Latur wakes to a flooded field. Under India's crop insurance scheme, local damage must be reported within seventy-two hours, or the claim can be rejected. The scheme covered more than four crore farmers in twenty twenty-four to twenty-five." },
-    { "key": "how", "text": "Fasal Saboot needs two things: the village, and the date. An agent buys that day's rain record through Telegraph, checks it against NASA, and drafts the notice." },
-    { "key": "live.open", "text": "No sign-up, no wallet. I'll tap a real past flood." },
-    { "key": "live.buy1", "text": "The agent buys that day's rain record through Telegraph: one cent, paid per request." },
-    { "key": "live.check1", "text": "Thirty-six point nine millimetres. NASA's own model says thirty-eight point four, so they match." },
-    { "key": "live.buy2", "text": "Then the day before." },
-    { "key": "live.check2", "text": "Point two, against five point four. Different figures, both light rain, and the page says exactly that. The verdict: it rained, but the records alone may not prove the damage." },
-    { "key": "receipt", "text": "Every record has a public receipt on Telegraph: what was asked, what came back, and who paid. It proves which source said what, and when. Not that rain fell in this exact field. That's what photos are for." },
-    { "key": "notice", "text": "The notice is ready in Marathi, Hindi and English. If the seventy-two hours have passed, it says so, and asks for the reason, so nothing in it is false." },
-    { "key": "dry.open", "text": "Now a failure case: a dry day, typed in by hand. Ausa, the twenty-fourth of November, a cloudburst." },
-    { "key": "dry.go", "text": "Two hours left to report." },
-    { "key": "dry.done", "text": "Zero millimetres. So the agent keeps weather out of the notice, instead of weakening the claim. And because this seller didn't name its source, the page doesn't call the check independent." },
-    { "key": "why", "text": "Why Telegraph? A cent per record, no data contract, the top-ranked seller for each request, and a public receipt for every answer. The limits: this is modelled weather, not a gauge in the field. Weather can't confirm hail. And it runs on a test network, with no customers yet." },
-    { "key": "end", "text": "Fasal Saboot. Try it at fasal saboot dot vercel dot app." }
+    {
+      "key": "title",
+      "text": "Fasal Saboot. Crop-loss proof, in seventy-two hours."
+    },
+    {
+      "key": "problem",
+      "text": "A soybean farmer in Latur wakes to a flooded field. Under India's crop insurance scheme, local damage must be reported within seventy-two hours, or the claim can be rejected. The scheme covered more than four crore farmers in twenty twenty-four to twenty-five."
+    },
+    {
+      "key": "how",
+      "text": "Fasal Saboot needs two things: the village, and the date. An agent buys that day's rain record through Telegraph, checks it against NASA, and drafts the notice."
+    },
+    {
+      "key": "live.open",
+      "text": "No sign-up, no wallet. I'll tap a real past flood."
+    },
+    {
+      "key": "live.buy1",
+      "text": "The agent buys that day's rain record through Telegraph: one cent, paid per request."
+    },
+    {
+      "key": "live.check1",
+      "text": "Thirty-six point nine millimetres. NASA's own model says thirty-eight point four, so they match."
+    },
+    {
+      "key": "live.buy2",
+      "text": "Then the day before."
+    },
+    {
+      "key": "live.check2",
+      "text": "Point two, against five point four. Different figures, both light rain, and the page says exactly that. The verdict: it rained, but the records alone may not prove the damage."
+    },
+    {
+      "key": "receipt",
+      "text": "Every record has a public receipt on Telegraph: what was asked, what came back, and who paid. It proves which source said what, and when. Not that rain fell in this exact field. That's what photos are for."
+    },
+    {
+      "key": "notice",
+      "text": "The notice is ready in Marathi, Hindi and English. If the seventy-two hours have passed, it says so, and asks for the reason, so nothing in it is false."
+    },
+    {
+      "key": "dry.open",
+      "text": "Now a failure case: a dry day, typed in by hand. Ausa, the twenty-fourth of November, a cloudburst."
+    },
+    {
+      "key": "dry.go",
+      "text": "Two hours left to report."
+    },
+    {
+      "key": "dry.done",
+      "text": "Zero millimetres. So the agent keeps weather out of the notice, instead of weakening the claim. And because this seller didn't name its source, the page doesn't call the check independent."
+    },
+    {
+      "key": "why",
+      "text": "Why Telegraph? A cent per record, no data contract, the top-ranked seller for each request, and a public receipt for every answer. The limits: this is modelled weather, not a gauge in the field. Weather can't confirm hail. And it runs on a test network, with no customers yet."
+    },
+    {
+      "key": "end",
+      "text": "Fasal Saboot. Try it at fasal saboot dot vercel dot app."
+    }
   ]
 }

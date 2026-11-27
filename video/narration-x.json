@@ -1,0 +1,13 @@
+{
+  "voice": "aura-2-thalia-en",
+  "lines": [
+    { "key": "x.flood", "text": "A flood just took the crop." },
+    { "key": "x.clock", "text": "And the seventy-two-hour clock has started. Report late, and the claim can be rejected." },
+    { "key": "x.case", "text": "Fasal Saboot. Pick the village and the date. Here, a real flood in Ausa, September twenty twenty-five." },
+    { "key": "x.buy", "text": "An agent buys that day's rain record through Telegraph, for one cent." },
+    { "key": "x.answer", "text": "Thirty-six point nine millimetres. NASA's model says thirty-eight point four. A match." },
+    { "key": "x.receipt", "text": "Every record comes with a public receipt, so anyone can check it." },
+    { "key": "x.notice", "text": "Then it drafts the loss notice, in Marathi, Hindi and English." },
+    { "key": "x.end", "text": "Fasal Saboot. Try it at fasal saboot dot vercel dot app." }
+  ]
+}
