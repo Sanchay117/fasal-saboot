@@ -11,8 +11,9 @@ export type NetworkName = "base-sepolia";
 
 /**
  * Test networks the agent can pay per request on, with their test USDC contracts.
- * On 2026-11-22 the node's payment challenge offered per-request payment only on
- * Base Sepolia and Solana Devnet; Ethereum Sepolia was escrow-only.
+ * On 2026-11-22, and again on 2026-11-27, the node's payment challenge offered per-request
+ * payment only on Base Sepolia and Solana Devnet; Ethereum Sepolia was escrow-only. There is
+ * no mainnet entry on purpose: see "Mainnet readiness" in the README.
  */
 export const NETWORKS: Record<NetworkName, { caip2: `${string}:${string}`; usdc: `0x${string}`; label: string }> = {
   "base-sepolia": {

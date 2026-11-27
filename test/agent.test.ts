@@ -200,8 +200,34 @@ describe("what the agent buys", () => {
     expect(plan[1]!.params.date).toBe("2025-09-25");
   });
 
-  it("skips the satellite check for losses older than its 30-day window", () => {
+  it("asks the satellite seller about the day of the loss", () => {
+    // Re-tested 27 Nov 2026: the seller answers for a window around the asked date.
+    expect(planPurchases(CLAIM, "2025-09-28")[2]!.params.question).toContain("2025-09-26");
+  });
+
+  it("skips the satellite check for an older flood, and says why", async () => {
     expect(planPurchases(CLAIM, "2025-11-15").map((p) => p.kind)).toEqual(["rain", "rain"]);
+    const { client } = fakeTelegraph([{ id: "1", rain: 68 }]);
+    const file = await gatherEvidence(CLAIM, {
+      telegraph: client,
+      reference: reference({ "2025-09-25": 60, "2025-09-26": 68 }),
+      now: new Date("2026-11-27T04:30:00Z"),
+    });
+    expect(file.checks.some((c) => c.intent === INTENT.satellite)).toBe(false);
+    expect(file.log.join(" ")).toContain("Skipped the satellite check: NASA lists only large");
+  });
+
+  it("keeps the satellite answer out of the verdict and the notice", async () => {
+    const { client } = fakeTelegraph([{ id: "1", rain: 68, source: "Seller archive" }]);
+    const file = await gatherEvidence(CLAIM, {
+      telegraph: client,
+      reference: reference({ "2025-09-25": 60, "2025-09-26": 68 }),
+      now: NOW,
+    });
+    const satellite = file.checks.find((c) => c.intent === INTENT.satellite)!;
+    expect(satellite.status).toBe("informational");
+    expect(file.log.join(" ")).not.toContain("Skipped the satellite check");
+    expect(draftNotice(file).english).not.toContain(satellite.summary);
   });
 
   it("adds a storm check only when the damage is recent", () => {
@@ -452,7 +478,17 @@ describe("gathering evidence", () => {
       { telegraph: client, reference: reference({ "2025-09-25": 60, "2025-09-26": 68 }), now: new Date("2025-10-05T00:00:00Z") },
     );
     expect(file.warnings.join(" ")).toContain("deadline passed");
-    expect(file.warnings.join(" ")).toContain("not covered for paddy");
+    expect(file.warnings.join(" ")).toContain("Flooding of paddy was not covered as a local calamity before the Kharif 2026 season");
+  });
+
+  it("says paddy flooding is covered again from Kharif 2026, and still not for sugarcane", async () => {
+    const { client } = fakeTelegraph([{ id: "A", rain: 70 }]);
+    const later = { ...CLAIM, lossDate: "2026-09-10" };
+    const deps = { telegraph: client, reference: reference({ "2026-09-09": 60, "2026-09-10": 68 }), now: new Date("2026-09-11T04:30:00Z") };
+    const paddy = await gatherEvidence({ ...later, crop: "Rice" }, deps);
+    expect(paddy.warnings.join(" ")).toContain("covered again as a local calamity from the Kharif 2026 season");
+    const cane = await gatherEvidence({ ...later, crop: "Sugarcane" }, deps);
+    expect(cane.warnings.join(" ")).toContain("not covered for sugarcane, jute and mesta");
   });
 
   it("cannot confirm hail from weather records and says so", async () => {

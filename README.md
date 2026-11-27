@@ -8,11 +8,11 @@ Built for Telegraph Hackathon Season II (Apps & Agents, Mission 06: Resources & 
 
 ## The problem
 
-Under India's crop insurance scheme (PMFBY), a farmer hit by a local calamity such as flooding, a cloudburst or hail must report the loss within 72 hours. A late report is a ground for rejection ([Rajya Sabha answer](https://rsdebate.nic.in/bitstream/123456789/714185/1/PQ_253_05022021_U483_p50_p50.pdf)).
+Under India's crop insurance scheme (PMFBY), a farmer hit by a local calamity such as flooding, a cloudburst or hail must report the loss within 72 hours. A late report can be rejected ([SBI General's PMFBY claim steps](https://sbigeneral.in/claimprocess); an insurer's CEO in [Rural Voice, Sep 2026](https://eng.ruralvoice.in/fasal-bima-why-farmers-face-low-payouts-and-claim-rejections)).
 
 ## What it does
 
-1. The farmer gives a village, a date, a crop and what happened.
+1. The farmer gives a village (typed in English, Marathi or Hindi), a date, a crop and what happened.
 2. An agent buys weather records for that place through Telegraph, at about $0.01 each, and checks each answer against NASA's free POWER data, a different model from the one the main seller uses (both are modelled weather, not rain gauges). If an answer does not hold up, it buys a second opinion from a seller known to cover India; one of them resells NASA's own figure, so it comes with a receipt. NASA publishes about 3 days late, and until then the page says a record couldn't be checked independently. For damage today it buys yesterday's record, since today's isn't out yet, and says to run again after midnight.
 3. It returns the hours left, a plain verdict, and a notice in Marathi, Hindi and English with a receipt for every record.
 
@@ -20,7 +20,7 @@ The agent buys evidence and drafts. The farmer sends the notice. It never files 
 
 ## Try it
 
-Live page: **https://fasal-saboot.vercel.app**. Tap **Try a real past flood** to watch the agent buy two records for heavy rain at Ausa (Latur) on 26 Sep 2025, during the late-September floods in Marathwada ([report](https://www.newsonair.gov.in/maharashtra-4-dead-houses-damaged-after-rain-havoc-in-marathwada)), with a receipt for each. No sign-up and no wallet needed: the page pays from a shared testnet wallet, capped at $0.06 per notice and a few runs per hour from each address (soft limits, kept in memory on each server instance).
+Live page: **https://fasal-saboot.vercel.app**. Tap **Try a real past flood** to watch the agent buy two records for heavy rain at Ausa (Latur) on 26 Sep 2025, during the late-September floods in Marathwada ([report](https://www.newsonair.gov.in/maharashtra-4-dead-houses-damaged-after-rain-havoc-in-marathwada)): the rain on that day and the day before, with a receipt for each. No sign-up and no wallet needed: the page pays from a shared testnet wallet, capped at $0.06 per notice and a few runs per hour from each address (soft limits, kept in memory on each server instance).
 
 ## Run it
 
@@ -61,6 +61,7 @@ npm test
 - Reference weather is modelled on a grid tens of kilometres wide, not a rain gauge in the field.
 - NASA publishes about 3 days late, so for a fresh loss the only reference may be the seller's own source. The agent labels those records "not independently checked".
 - Weather records cannot confirm hail. Photos are the evidence there.
+- The satellite check, bought only for floods in the last 30 days, lists only large events NASA tracks, within about 15 days of the date; a local flood often isn't one (the 26 Sep 2025 Ausa flood wasn't). It is shown for context and never enters the verdict or the notice.
 - The notice is a draft for the farmer to complete and send.
 - Requests to Telegraph are public, so the agent sends only the place and date.
 
@@ -75,6 +76,16 @@ TypeScript. `lib/agent.ts` decides what to buy and cross-checks it, `lib/telegra
 ## Deploy (Vercel)
 
 `vercel.json` bundles the server into `api/_server.mjs` at build time and serves `public/`. Set one environment variable, `EVM_PRIVATE_KEY`, to a testnet-only key. Optional: `RUNS_PER_IP_PER_HOUR` (default 6) and `RUNS_PER_DAY` (default 150). Without a key the page runs as a dry run.
+
+## Mainnet readiness
+
+Not possible yet: Telegraph's x402 payment challenge offers per-request payment only on test networks, Base Sepolia and Solana Devnet (plus escrow on Ethereum Sepolia), checked on 22 and 27 Nov 2026. This is the plan for when a mainnet network is offered. None of it is built.
+
+- **Network.** Today `lib/config.ts` lists one network, Base Sepolia, which the server and `lib/wallet.ts` name directly, on Telegraph's dev node (`TELEGRAPH_NODE`). Add Base mainnet with Circle's USDC and the mainnet node, chosen by an explicit setting that defaults to testnet, so a deploy can't start spending real money by accident.
+- **Who pays, and how.** Today one shared testnet wallet, filled from Circle's faucet, pays for every visitor. On mainnet there is no shared wallet: each organisation that files for farmers (a farmer producer organisation, a service-centre operator, an insurer) keeps a small USDC float in its own wallet on Base and tops it up. Farmers never pay, and the app never holds anyone's money.
+- **Spend caps.** Keep the agent's caps ($0.06 a notice, $0.05 a payment, a failure after payment counted as spent) and add a daily cap per organisation. No person approves each payment, so the caps are the brakes.
+- **Rate limits that persist.** Today's limits (6 runs per address per hour, 150 a day) live in each server instance's memory and reset on restart. They move to a shared store, counted per organisation as well as per address.
+- **Keys per organisation.** Today the server holds one key, `EVM_PRIVATE_KEY`. Each organisation gets its own API key for the service and its own wallet key in a secrets store, so one can be capped or revoked without touching the others.
 
 ## Videos
 

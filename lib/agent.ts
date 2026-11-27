@@ -30,9 +30,6 @@ export interface AgentDeps {
 /** What one check is expected to cost, used to stay under the cap before buying. */
 const EXPECTED_PRICE_USD = 0.01;
 
-/** How far back the satellite seller looks for flood and storm events. */
-export const SATELLITE_WINDOW_DAYS = 30;
-
 /**
  * Sellers to ask for a second opinion on a rain record, most useful first. Each answered
  * a past-rain question for an Indian village when tested on 27 Nov 2026. SecondSky resells
@@ -43,7 +40,25 @@ export const SATELLITE_WINDOW_DAYS = 30;
 export const RAIN_SECOND_OPINION_SELLERS = ["77031", "64174", "3672120"];
 
 /** Crops the scheme does not cover for flooding, because they grow in standing water. */
-const WATER_LOVING_CROPS = ["paddy", "rice", "sugarcane", "jute", "mesta"];
+const NOT_COVERED_FOR_FLOODING = ["sugarcane", "jute", "mesta"];
+
+/**
+ * Paddy flooding was dropped from local-calamity cover in 2018 and is covered again from the
+ * Kharif 2026 season (Ministry of Agriculture, PIB, 18 Nov 2025). How it applies can vary by state,
+ * so the warning asks the farmer to confirm with the insurer.
+ * Kharif sowing starts with the monsoon, so losses from June 2026 count as Kharif 2026 or later.
+ */
+const PADDY = ["paddy", "rice"];
+const PADDY_FLOOD_COVER_FROM = "2026-06-01";
+
+/**
+ * The satellite check is bought only while a loss is recent. The seller lists the large flood and
+ * storm events NASA tracked within about 15 days of the asked date (re-tested 27 Nov 2026; on
+ * 22 Nov it ignored the date). That is context for a live report, not evidence: it never enters
+ * the verdict or the notice, and a village-level flood is usually too small for NASA's list. For an
+ * older loss it would add a cent and 10–20 seconds without changing anything the farmer sends.
+ */
+export const SATELLITE_RECENT_DAYS = 30;
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
 const cents = (n: number) => Math.round(n * 100) / 100;
@@ -155,8 +170,8 @@ export function planPurchases(input: ClaimInput, today: string): Purchase[] {
           : `Cut crop lying in the field is damaged by rain on either day, so I also checked ${formatDate(dayBefore)}.`,
     });
   }
-  // The satellite seller only reports events from the last 30 days, so older losses skip it.
-  if (peril === "inundation" && lossDate >= addDays(today, -SATELLITE_WINDOW_DAYS)) {
+  // Context for a recent flood only; see SATELLITE_RECENT_DAYS.
+  if (peril === "inundation" && lossDate >= addDays(today, -SATELLITE_RECENT_DAYS)) {
     plan.push({
       kind: "satellite",
       intent: INTENT.satellite,
@@ -164,7 +179,7 @@ export function planPurchases(input: ClaimInput, today: string): Purchase[] {
         location: where,
         question: `Was a flood, storm or other severe weather event detected near here around ${lossDate}?`,
       },
-      why: "To see whether satellites recorded a flood or storm near the field.",
+      why: "To see whether NASA tracked a large flood or storm near the field around that date.",
     });
   }
   if (lossDate >= addDays(today, -1)) {
@@ -290,9 +305,21 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
       "Today's rain record is only published after the day is over. Run this again tomorrow to add it: at midnight you will still have 48 hours to report.",
     );
   }
-  if (input.peril === "inundation" && WATER_LOVING_CROPS.some((c) => input.crop.toLowerCase().includes(c))) {
+  const crop = input.crop.toLowerCase();
+  if (input.peril === "inundation" && NOT_COVERED_FOR_FLOODING.some((c) => crop.includes(c))) {
     warnings.push(
-      "Under the scheme rules, flooding is not covered for paddy, sugarcane, jute and mesta. Ask your insurer before relying on this notice.",
+      "Under the scheme rules, flooding is not covered for sugarcane, jute and mesta. Ask your insurer before relying on this notice.",
+    );
+  } else if (input.peril === "inundation" && PADDY.some((c) => crop.includes(c))) {
+    warnings.push(
+      input.lossDate < PADDY_FLOOD_COVER_FROM
+        ? "Flooding of paddy was not covered as a local calamity before the Kharif 2026 season. Ask your insurer before relying on this notice."
+        : "Flooding of paddy is covered again as a local calamity from the Kharif 2026 season. Ask your insurer to confirm it applies where you farm.",
+    );
+  }
+  if (input.peril === "inundation" && input.lossDate < addDays(today, -SATELLITE_RECENT_DAYS)) {
+    note(
+      `Skipped the satellite check: NASA lists only large flood and storm events, so for a loss more than ${SATELLITE_RECENT_DAYS} days old it would add a cent without changing the notice.`,
     );
   }
 
@@ -310,12 +337,6 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
     note("Free reference weather is unavailable, so paid answers could not be cross-checked this time.");
   }
   const referenceDay = (date: string) => reference.find((d) => d.date === date && d.rainMm !== null);
-
-  if (input.peril === "inundation" && input.lossDate < addDays(today, -SATELLITE_WINDOW_DAYS)) {
-    note(
-      `Skipped the satellite check: it only reports events from the last ${SATELLITE_WINDOW_DAYS} days, and this loss is older.`,
-    );
-  }
 
   const canAfford = () => cents(spent + EXPECTED_PRICE_USD) <= cap;
 

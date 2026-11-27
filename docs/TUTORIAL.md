@@ -76,7 +76,7 @@ That source matters. The seller Telegraph routed us to uses Open-Meteo, so check
 curl -s "https://power.larc.nasa.gov/api/temporal/daily/point?parameters=PRECTOTCORR&community=AG&latitude=18.2473&longitude=76.4993&start=20250926&end=20250926&format=JSON"
 ```
 
-NASA says 38.44 mm, so the two agree. NASA publishes about 3 days late; for newer dates, Fasal Saboot says the record couldn't be checked independently instead of pretending it was. If an answer disagrees with NASA, the app asks another seller the same question (`POST /engine/v1/ask/{minerId}`). Choose those sellers by testing them: of the 30 sellers listed on this intent on 27 Nov, many cover only one country or aren't rain history, and only three answered for an Indian village.
+NASA says 38.44 mm, so the two agree. NASA publishes about 3 days late; for newer dates, Fasal Saboot says the record couldn't be checked independently instead of pretending it was. If an answer disagrees with NASA, the app asks another seller the same question (`POST /engine/v1/ask/{minerId}`). Choose those sellers by testing them: of the 30 sellers listed on this intent on 27 Nov, many cover only one country or aren't rain history, and of the 8 we tested for an Indian village, three answered.
 
 ## Gotchas we hit
 
@@ -86,7 +86,7 @@ NASA says 38.44 mm, so the two agree. NASA publishes about 3 days late; for newe
 | One payment in a run answers `402`, the same request works alone | Intermittent; the refused payment is not charged (checked against the wallet balance) | Retry with a fresh payment, waiting a few seconds |
 | `HTTP 522` or `525` from the node, as an HTML page | Cloudflare couldn't reach the node for a moment; on 26 Nov the next request took 30 s, then it was normal | Retry once, and don't parse the body as JSON until the status is 200 |
 | A named seller takes 68 s, then `HTTP 520` | The seller failed *after* the payment settled. On Base Sepolia that cent isn't refunded automatically (our balance dropped by it) | Treat a 5xx on a paid request as possibly charged, count it against your spending cap, and prefer the seller Telegraph routes to |
-| The satellite intent ignores your date | Its answer covers the last 30 days from today | Only buy it for recent dates |
+| The satellite intent's answer is about the wrong days | On 22 Nov its answer covered the 30 days before today, whatever date was asked. Re-tested 27 Nov, it searched 15 days either side of the asked date, but its imagery is still the latest | Read the dates inside each answer before trusting it, and re-test sellers: they change |
 
 ## Costs
 

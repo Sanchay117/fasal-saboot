@@ -1,5 +1,6 @@
 import { addDays } from "./deadline.js";
 import { withTimeout } from "./telegraph.js";
+import { simplerSpelling, toLatin } from "./transliterate.js";
 
 /** Most a free weather or place lookup may take. */
 const REFERENCE_TIMEOUT_MS = 10_000;
@@ -83,47 +84,107 @@ export function sourceFamily(source: string | undefined): "open-meteo" | "nasa" 
   return "other";
 }
 
+const GEOCODER = "https://geocoding-api.open-meteo.com/v1";
+
+interface GeocoderResult {
+  id: number;
+  name: string;
+  latitude: number;
+  longitude: number;
+  admin1?: string;
+  admin2?: string;
+  country_code?: string;
+}
+
+/** A place with the search's own id, so answers from two searches can be merged. */
+type FoundPlace = Place & { id: number };
+
+const toPlace = (r: GeocoderResult): FoundPlace => ({
+  id: r.id,
+  name: r.name,
+  district: r.admin2?.replace(/ District$/i, ""),
+  state: r.admin1,
+  lat: r.latitude,
+  lon: r.longitude,
+});
+
+/** Lower case without accents, so a typed "bid" matches the search's "Bīd". */
+const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
 /**
  * Find places in India by village or town name, best matches first. Also takes the name with
- * its district or state, as people write it: "Ausa, Latur" or "Ausa Latur".
+ * its district or state, as people write it: "Ausa, Latur" or "Ausa Latur". The name can be in
+ * Marathi or Hindi ("औसा, लातूर"); places always come back with their English names, because
+ * sellers and the server's India check look places up by those.
  */
 export async function findPlaces(query: string, baseFetch: Fetch = fetch, count = 5): Promise<Place[]> {
   const fetchImpl = withTimeout(baseFetch, REFERENCE_TIMEOUT_MS);
-  const search = async (name: string, n: number): Promise<Place[]> => {
-    const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=${n}&countryCode=IN`;
+  const getJson = async (url: string): Promise<unknown> => {
     const res = await fetchImpl(url);
     if (!res.ok) throw new Error(`Place search is unavailable (HTTP ${res.status}).`);
-    const body = (await res.json()) as {
-      results?: Array<{ name: string; latitude: number; longitude: number; admin1?: string; admin2?: string; country_code?: string }>;
+    return res.json();
+  };
+  /** With a language, the search matches its own names in that language, and answers in it. */
+  const search = async (name: string, n: number, language?: "mr" | "hi"): Promise<FoundPlace[]> => {
+    const lang = language ? `&language=${language}` : "";
+    const body = (await getJson(`${GEOCODER}/search?name=${encodeURIComponent(name)}&count=${n}&countryCode=IN${lang}`)) as {
+      results?: GeocoderResult[];
     };
-    return (body.results ?? [])
-      .filter((r) => r.country_code === "IN")
-      .map((r) => ({
-        name: r.name,
-        district: r.admin2?.replace(/ District$/i, ""),
-        state: r.admin1,
-        lat: r.latitude,
-        lon: r.longitude,
-      }));
+    return (body.results ?? []).filter((r) => r.country_code === "IN").map(toPlace);
+  };
+  const inEnglish = async (id: number): Promise<FoundPlace | null> => {
+    const r = (await getJson(`${GEOCODER}/get?id=${id}`).catch(() => null)) as GeocoderResult | null;
+    return r?.country_code === "IN" ? toPlace(r) : null;
   };
 
-  const parts = query.split(",").map((s) => s.trim()).filter(Boolean);
-  let name = parts[0] ?? query.trim();
-  let hint = parts.slice(1).join(" ");
-  let found = await search(name, hint ? 20 : count);
-  // "Ausa Latur": nothing by the whole phrase, so try the last word as the district or state.
-  if (!found.length && !hint && /\s/.test(name)) {
-    const words = name.split(/\s+/);
-    hint = words.pop()!;
-    name = words.join(" ");
-    found = await search(name, 20);
-  }
-  if (hint) {
-    const h = hint.toLowerCase();
-    const narrowed = found.filter((p) => [p.district, p.state].some((x) => x?.toLowerCase().includes(h)));
-    if (narrowed.length) found = narrowed;
-  }
-  return found.slice(0, count);
+  /**
+   * Places for one name. A Devanagari name is searched two ways at once: spelt in English
+   * letters (औसा as "ausa"), and against the search's own Marathi and Hindi names. Those are
+   * exact, so they go first, but they come back in Devanagari, so each is looked up again for
+   * its English name. On 27 Nov the spelling alone found 59 of 75 Marathi and Hindi town names
+   * we tried, and both together found 69. The Marathi names also fix a spelling that finds the
+   * wrong place: वर्धा spells as "vardha", but its Marathi name finds Wardha.
+   */
+  const byName = async (name: string, n: number): Promise<FoundPlace[]> => {
+    const latin = toLatin(name);
+    if (latin === name) return search(name, n);
+    const [spelt, marathi, hindi] = await Promise.all([
+      search(latin, n),
+      search(name, count, "mr").catch(() => []),
+      search(name, count, "hi").catch(() => []),
+    ]);
+    const ids = [...new Set([...marathi, ...hindi].map((p) => p.id))].slice(0, count);
+    const exact = await Promise.all(ids.map((id) => spelt.find((p) => p.id === id) ?? inEnglish(id)));
+    const merged = new Map<number, FoundPlace>();
+    for (const p of [...exact, ...spelt]) if (p && !merged.has(p.id)) merged.set(p.id, p);
+    return [...merged.values()];
+  };
+
+  const find = async (q: string): Promise<FoundPlace[]> => {
+    const parts = q.split(",").map((s) => s.trim()).filter(Boolean);
+    let name = parts[0] ?? q.trim();
+    let hint = parts.slice(1).join(" ");
+    let found = await byName(name, hint ? 20 : count);
+    // "Ausa Latur": nothing by the whole phrase, so try the last word as the district or state.
+    if (!found.length && !hint && /\s/.test(name)) {
+      const words = name.split(/\s+/);
+      hint = words.pop()!;
+      name = words.join(" ");
+      found = await byName(name, 20);
+    }
+    if (hint) {
+      const h = plain(toLatin(hint));
+      const narrowed = found.filter((p) => [p.district, p.state].some((x) => x && plain(x).includes(h)));
+      if (narrowed.length) found = narrowed;
+    }
+    return found;
+  };
+
+  let found = await find(query);
+  // Nothing for "Ausaa" or "Udgeer"? Try once more with a plainer spelling: "ausa", "udgir".
+  const simpler = simplerSpelling(toLatin(query));
+  if (!found.length && simpler !== toLatin(query).toLowerCase()) found = await find(simpler);
+  return found.slice(0, count).map(({ id: _id, ...place }) => place);
 }
 
 /**

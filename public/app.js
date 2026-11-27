@@ -222,7 +222,7 @@ function closeList() {
 function renderList() {
   list.innerHTML = results.length
     ? results.map((p, i) => `<li role="option" id="opt-${i}" data-i="${i}" aria-selected="${i === active}">${esc(p.name)}<small>${esc([p.district, p.state].filter(Boolean).join(", "))}</small></li>`).join("")
-    : `<li aria-disabled="true">No place in India by that name. Type it in English letters, add the district ("Ausa, Latur"), or try the nearest town.</li>`;
+    : `<li aria-disabled="true">No place in India by that name. Add the district ("Ausa, Latur" or "औसा, लातूर"), or try the nearest town. Typed it in Marathi or Hindi? Try English letters too.</li>`;
   list.hidden = false;
   placeInput.setAttribute("aria-expanded", "true");
   placeInput.setAttribute("aria-activedescendant", active >= 0 ? `opt-${active}` : "");
