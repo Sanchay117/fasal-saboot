@@ -5,7 +5,7 @@ Drafts for the Season II form, the public posts and the bounties issue.
 - Live page: https://fasal-saboot.vercel.app
 - Update 1 on X (26 Nov): https://x.com/eepy_engineer/status/2125979579198398939
 
-Still to fill before submitting: the link to update 3. The form's character limits weren't published as of 26 Nov; check each field when the form opens.
+Nothing left to fill in: all three update links are below. The form's character limits weren't published as of 26 Nov; check each field when the form opens.
 
 ---
 
@@ -28,46 +28,38 @@ Still to fill before submitting: the link to update 3. The form's character limi
 
 ## 3. Short public summary (the pitch, about 260 words)
 
-> A soybean farmer in Latur wakes to a flooded field. Under India's crop insurance scheme, local damage has to be reported within 72 hours, and insurers can reject a report for being late ([SBI General's PMFBY claim steps](https://sbigeneral.in/claimprocess); an insurer's CEO in [Rural Voice, Sep 2026](https://eng.ruralvoice.in/fasal-bima-why-farmers-face-low-payouts-and-claim-rejections)). The scheme covered 4.19 crore farmers in 2024-25 ([government figures, Aug 2025](https://ianslive.in/7841-crore-applications-insured-rs-183-lakh-crore-claims-paid-under-pmfby--20250812112404)).
+> A soybean farmer in Latur wakes to a flooded field. Under India's crop insurance scheme, local damage must be reported within 72 hours, and a late report can be rejected ([SBI General](https://sbigeneral.in/claimprocess); an insurer's CEO in [Rural Voice](https://eng.ruralvoice.in/fasal-bima-why-farmers-face-low-payouts-and-claim-rejections)). The scheme covered 4.19 crore farmers in 2024-25 ([government figures](https://ianslive.in/7841-crore-applications-insured-rs-183-lakh-crore-claims-paid-under-pmfby--20250812112404)).
 >
-> So I built Fasal Saboot ("crop proof"). Give the village and the date; get weather evidence and the notice.
+> Fasal Saboot ("crop proof") is the step before that report:
 >
-> 1. Pick the village and the date of damage. Nothing else leaves the page.
-> 2. An agent buys the day's rain record through Telegraph for $0.01 (yesterday's, for damage today) and compares it with NASA's free POWER data, a different model. If the two tell different stories, both figures go in the notice side by side, since grid models often under-read a local downpour. NASA runs about 3 days behind; until then, the page says the check isn't independent.
-> 3. You get the hours left, a plain verdict, and a notice in Marathi, Hindi and English with a public receipt for every record. If the 72 hours have passed, the notice says so and asks for the reason, rather than claiming it's on time.
+> 1. The farmer picks the village, in English, Marathi or Hindi, and the date of damage. Nothing else leaves the page.
+> 2. An agent buys that day's rain record through Telegraph for $0.01 and checks it against NASA's free POWER data, a different model. When the two disagree, both figures go in the notice, because grid models often under-read a local downpour. NASA runs about 3 days behind, and the page says when a record couldn't be checked independently.
+> 3. The farmer gets the hours left, a plain verdict, and a notice in Marathi, Hindi and English. Every record links its public Telegraph record and its on-chain payment. If the 72 hours have passed, the notice says so.
 >
-> The agent buys evidence and drafts. The farmer sends the notice. It never files anything and never holds money.
+> It drafts; the farmer sends it through the 14447 helpline, the Crop Insurance app or an agent. It never files anything or holds money.
 >
-> It doesn't replace the 14447 Krishi Rakshak helpline or the Crop Insurance app, which take the report ([an insurer's claim steps](https://sbigeneral.in/claimprocess)). It prepares what the farmer brings to them: the hours left, the day's rain with a receipt, and the words.
+> **Why Telegraph:** a receipt doesn't prove rain fell. It proves which source said what, and when, and that nobody typed the number in. Telegraph lets an agent buy that from the top-ranked seller for a cent, with no data contract.
 >
-> **Why Telegraph:** a receipt doesn't prove the rain fell. It proves which source said what, and when, and that the farmer didn't type the number in. Telegraph lets the agent buy that record from whichever seller ranks best, at a cent, with no data contract. Routed purchases follow the ranking, so a better seller that ranks higher is used without new code; the short list of fallback sellers is kept by testing them.
+> **Proof:** 67 payments of $0.01 on Base Sepolia between 22 and 27 Nov, all public on chain. For Ausa on 26 Sep 2025 the seller sold 36.9 mm and NASA says 38.44 mm ([public record](https://devnode.telegraphprotocol.com/engine/v1/signal/0x8a5022750453d7973ee593cb52e4d6c4790e1550f08253370fab3c2390bf4519)).
 >
-> **Proof:** between 22 and 27 Nov the demo wallet made 67 payments of $0.01 test USDC on Base Sepolia, all public on the chain: from the command line, the live page, an outside review and tests of other sellers (a few paid for requests that then failed). For Ausa, Latur, on 26 Sep 2025, the seller sold 36.9 mm of rain (moderate on the India Meteorological Department's scale) and NASA POWER says 38.44 mm ([public record](https://devnode.telegraphprotocol.com/engine/v1/signal/0x8a5022750453d7973ee593cb52e4d6c4790e1550f08253370fab3c2390bf4519)).
->
-> Testnet only. No customers yet.
->
-> Try it, no sign-up: https://fasal-saboot.vercel.app · Video: https://youtu.be/vxO2MnEy_Us · Code: https://github.com/Sanchay117/fasal-saboot
+> Testnet only, no customers yet. Try it, no sign-up: https://fasal-saboot.vercel.app · Video: https://youtu.be/vxO2MnEy_Us · Code: https://github.com/Sanchay117/fasal-saboot
 
 ## 4. Commercial summary (the form's five questions)
 
 **Who is it for?**
-Insured farmers hit by a local calamity (flooding, a cloudburst, hail), and the people who already file for them: farmer producer organisations, Common Service Centre operators and insurance agents. The scheme covered 4.19 crore farmers in 2024-25 ([source](https://ianslive.in/7841-crore-applications-insured-rs-183-lakh-crore-claims-paid-under-pmfby--20250812112404)). Every local calamity starts a new 72-hour clock.
+Insured farmers hit by a local calamity (flooding, a cloudburst, hail), and the people who already file for them: farmer producer organisations, Common Service Centre operators and insurance agents. The scheme covered 4.19 crore farmers in 2024-25 ([source](https://ianslive.in/7841-crore-applications-insured-rs-183-lakh-crore-claims-paid-under-pmfby--20250812112404)).
 
 **What does it improve?**
-It turns "it rained heavily" into a dated rainfall figure from a named source, with a public record and an on-chain payment an insurer can look up, plus the exact hours left to report, in about 30 seconds.
-
-It doesn't replace the official channels. Farmers already report a loss within 72 hours through the 14447 Krishi Rakshak helpline, their bank branch, the local agriculture office or the government crop app ([SBI General's PMFBY claim steps](https://sbigeneral.in/claimprocess)), and those take the report. Fasal Saboot is the step before any of them: the hours left, weather evidence with public receipts, and a notice in Marathi, Hindi or English to send or read out. Photos show the damage; the records show the rain on that day. Whether insurers give these records weight is unconfirmed. Asking one, and a farmer organisation, is the next step (a plan, not done).
+It turns "it rained heavily" into a dated rainfall figure from a named source, with a public record and an on-chain payment anyone can look up, plus the exact hours left to report, in about 30 seconds. It doesn't replace the 14447 helpline, the bank branch or the crop app, which take the report ([SBI General](https://sbigeneral.in/claimprocess)); it prepares what the farmer brings to them. Whether insurers give the records weight is unconfirmed.
 
 **What does it do today?**
-A live page on Base Sepolia testnet. Real paid requests through Telegraph, a NASA cross-check, a verdict, and a notice in Marathi, Hindi and English with copy and WhatsApp share. It does not file claims and has no customers. Demand is unconfirmed: we have not yet spoken to an insurer or a farmer organisation.
+A live page on Base Sepolia testnet: real paid requests through Telegraph, a NASA cross-check, a verdict, and a notice in Marathi, Hindi and English with copy and WhatsApp share. No customers, and we haven't yet spoken to an insurer or a farmer organisation.
 
 **Why would someone adopt it?**
-$0.02–0.04 of data per notice (measured by us, 22–27 Nov), capped at $0.06, with no subscription. Every number in the notice carries its source and a public receipt. It works on a phone and shares to WhatsApp, where farmers already are.
-
-Who pays on mainnet: the two or three records cost about ₹2–3 per notice. The plan is for the person filing to cover it, such as a farmer organisation or service-centre operator as part of the help it already gives, or an insurer that wants checkable evidence with each report. This is a plan, not a confirmed arrangement.
+$0.02–0.04 of data per notice (measured by us), capped at $0.06, with no subscription, on a phone, shared to WhatsApp. On mainnet the plan is for whoever files (a farmer organisation, a service centre or an insurer) to pay the ₹2–3 per notice. That is a plan, not an arrangement.
 
 **How can someone try it?**
-Open https://fasal-saboot.vercel.app and tap **Try a real past flood**. In about 20 seconds the agent buys two rain records for Ausa on 26 Sep 2025, during the late-September floods there (roads to villages in Ausa taluka cut off on 22 Sep: [News on AIR, 22 Sep](https://www.newsonair.gov.in/heavy-rains-in-maharashtra-cause-flood-like-conditions-across-several-areas); heavy rain back on 26–28 Sep: [News on AIR, 28 Sep](https://www.newsonair.gov.in/maharashtra-4-dead-houses-damaged-after-rain-havoc-in-marathwada)), shows each receipt, and drafts the notice. Or pick any village in India (typed in English, Marathi or Hindi) and a recent date to see the hours left.
+Open https://fasal-saboot.vercel.app and tap **Try a real past flood**. In about 20 seconds it buys two rain records for Ausa on 26 Sep 2025, during the late-September floods there ([News on AIR](https://www.newsonair.gov.in/heavy-rains-in-maharashtra-cause-flood-like-conditions-across-several-areas)), and drafts the notice. Or type any Indian village, even in Marathi or Hindi.
 
 ## 5. What to try (judge path, and failure cases)
 
@@ -141,6 +133,8 @@ Made: `video/out/fasal-saboot-demo.mp4` (2:38, 1920×1080, AI voice narration), 
 
 ## 9. Public updates (3 needed on separate dates)
 
+Links for the form: 26 Nov https://x.com/eepy_engineer/status/2125979579198398939 · 27 Nov https://x.com/eepy_engineer/status/2126255782153044461 · 28 Nov https://x.com/eepy_engineer/status/2126600591447310776
+
 **Update 1 (problem and first purchase): posted 26 Nov, https://x.com/eepy_engineer/status/2125979579198398939**
 
 > Farmers in India get 72 hours to report flood or hail damage, or the insurance claim can be rejected.
@@ -159,35 +153,43 @@ Reply with: "First paid lookup: 36.9 mm at Ausa, Latur on 26 Sep 2025. NASA says
 >
 > Telegraph hackathon entry.
 
-**Update 3 (what we learned, for other builders): post 28 Nov–1 Dec, as a post plus a reply**
+**Update 3 (what we learned, for other builders): posted 28 Nov, https://x.com/eepy_engineer/status/2126600591447310776**
 
-> What I learned buying weather data via @Telegraphprotoc:
+> Lessons from buying weather data via @Telegraphprotoc:
 >
 > 1. Check each seller's source. Mine used Open-Meteo, so I check against NASA.
-> 2. Of 8 rain sellers I tested, 3 answered for an Indian village. Test them before routing.
+> 2. Of 8 rain sellers I tested, 3 answered for an Indian village. Test before routing.
 > 3. A slow laptop clock makes every x402 payment expire.
 
 Reply: "Code, tutorial and the seller test: https://github.com/Sanchay117/fasal-saboot
 Try it, no sign-up: https://fasal-saboot.vercel.app
 Which data would you want an agent to buy for you?"
 
-Update 3 is 278 characters (X counts each link as 23); keep it under 280 if you edit it.
+Update 3 is about 271 characters by a plain count (X showed the first version 2 over, so its count runs a few higher); keep it short if you edit it.
 
 ## 10. Progress comment for issue #194
 
-The bot only registers a claim when the whole comment is exactly `/claim`, with nothing after it (a `/claim` with anything after it is ignored). Post `/claim` alone, wait for "Claimed by @Sanchay117", then post this. After that, a `/progress` at least every 72 hours keeps the claim.
+The bot only registers a claim when the whole comment is exactly `/claim`, with nothing after it. After that, a `/progress` at least every 72 hours keeps the claim.
+
+**First update:** posted 27 Nov, 15:31 IST (accepted by the bot).
+
+**Second update:** posted 28 Nov, 14:20 IST (accepted by the bot). **Next `/progress` due by Tue 1 Dec, 14:20 IST**, or submit before then.
 
 ```markdown
-/progress Fasal Saboot now has a public page: https://fasal-saboot.vercel.app. No sign-up or wallet: "Try a real past flood" buys two rain records for the 26 Sep 2025 Ausa flood through Telegraph and shows each receipt.
+/progress Two independent test runs of the live page found problems with real events. Fixed and live at https://fasal-saboot.vercel.app:
 
-Since the claim:
-- Cross-check moved from Open-Meteo to NASA POWER, because the routed `WEATHER_FORECAST_VERIFY_GENERAL` seller uses Open-Meteo itself. Where NASA hasn't published yet (about 3 days), the record is labelled "not independently checked".
-- Failed requests (HTTP 522 and 525 from the node on 26 Nov) are retried once; refused x402 payments are retried up to twice and are never charged. A seller failure *after* payment can cost the cent on Base Sepolia, and the page now says "may be charged" instead of "not charged".
-- A check is only called independent when the seller names its source and that source differs from the reference. Otherwise the page says so.
-- Notice in Marathi, Hindi and English, with copy and WhatsApp share. Past the 72 hours, it says it is late and asks for the reason.
-- A narrated demo video and a 45-second clip, both recorded from real purchases on the live page.
+- A rain figure that disagrees with NASA is now kept, with both numbers in the notice, instead of being settled by a seller that resells NASA. Example, Mukhed (Nanded), 18 Aug 2025: the seller sold 87.6 mm and NASA reads 28.15 mm.
+- Fallback sellers are only ones that answered for an Indian village: of 8 I tested on `WEATHER_FORECAST_VERIFY_GENERAL`, 3 did and 3 failed after payment. Filed as #241.
+- The satellite check is asked of TxLens (NASA EONET) by id, because a routed request was answered by a seller that named no source. Answers with no source aren't shown.
+- When a routed rain request fails (twice on 28 Nov it went to an unlisted seller that took more than 20 s after payment), the rest of the run uses a seller that has answered reliably.
+- Village search in Marathi and Hindi (`औसा`, `मुखेड`) and with misspellings.
+- Damage today: buys yesterday's record and says to run again after midnight. The day after the safe deadline, the notice says the farmer may still be on time.
+- Every record links its on-chain payment on Base Sepolia, next to its public signal.
+- Places are confirmed in India before paying, and the warnings reflect paddy flood cover from Kharif 2026 (PIB, 18 Nov 2025).
 
-Next: publish the demo video, post what I learned, submit.
+Also: demo video https://youtu.be/vxO2MnEy_Us, a tutorial for buying through Telegraph from your own code (docs/TUTORIAL.md in https://github.com/Sanchay117/fasal-saboot), and a mainnet-readiness plan in the README (Telegraph's x402 is testnet-only today).
+
+Next: real users and one farmer organisation, then the submission.
 ```
 
 ## 11. Seller feedback: GitHub issue on the bounties repo (counts as technical feedback)
