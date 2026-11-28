@@ -156,7 +156,13 @@ export async function handleEvidence(req: IncomingMessage, res: ServerResponse):
     network: NETWORKS["base-sepolia"].label,
     wallet: m.kind === "paid" ? m.client.address : null,
     spendCapUsd: DEFAULT_SPEND_CAP_USD,
-    deadline: { hoursLeft: deadline.hoursLeft, passed: deadline.passed, label: deadline.label, at: deadline.at.toISOString() },
+    deadline: {
+      hoursLeft: deadline.hoursLeft,
+      passed: deadline.passed,
+      mayStillBeOnTime: deadline.mayStillBeOnTime,
+      label: deadline.label,
+      at: deadline.at.toISOString(),
+    },
   });
 
   try {

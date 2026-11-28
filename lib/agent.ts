@@ -1,4 +1,4 @@
-import { DEFAULT_SPEND_CAP_USD, INTENT } from "./config.js";
+import { DEFAULT_SPEND_CAP_USD, INTENT, paymentLink } from "./config.js";
 import { addDays, formatDate, isIsoDate, reportingDeadline, todayInIndia } from "./deadline.js";
 import { placeLine, sourceFamily } from "./reference.js";
 import { verifyUrl } from "./telegraph.js";
@@ -31,16 +31,32 @@ export interface AgentDeps {
 const EXPECTED_PRICE_USD = 0.01;
 
 /**
- * Sellers to ask for a second opinion on a rain record, most useful first. Each answered
- * a past-rain question for an Indian village when tested on 27 Nov 2026. SecondSky resells
- * NASA POWER, so its answer puts NASA's figure behind a public receipt. Most other sellers
- * on this intent cover only the US, Canada, Germany or Japan, or aren't rain history at all,
- * so taking whichever seller is listed first wasted cents on refusals.
+ * Sellers to ask when the first rain answer fails or has no figure, most useful first. Each
+ * answered a past-rain question for an Indian village when tested on 27 Nov 2026. Most other
+ * sellers on this intent cover only the US, Canada, Germany or Japan, or aren't rain history.
+ *
+ * A figure that disagrees with NASA is not sent to them to settle: SecondSky resells NASA POWER,
+ * so it would only repeat NASA, and the other two named no source and gave Open-Meteo's exact
+ * figure. Neither can break a tie, so a disagreement is shown with both figures instead.
  */
 export const RAIN_SECOND_OPINION_SELLERS = ["77031", "64174", "3672120"];
 
+/**
+ * The satellite check is asked of TxLens by id. Its answer comes from NASA's event list (EONET)
+ * and says it covers only large events. Routed to any seller, one reviewer's runs on 27 Nov got an
+ * answer with no source that described "normal river levels" during a cyclone.
+ */
+export const SATELLITE_SELLER = "9002";
+
+/**
+ * Rain records are routed to the top-ranked seller first. If a routed request fails, the retry and
+ * the rest of the run go to TxLens by id: on 28 Nov routed requests twice went to an unlisted seller
+ * (6121) that took longer than 20 s after payment, while TxLens answered in 5–14 s and names its source.
+ */
+export const FALLBACK_RAIN_SELLER = "9002";
+
 /** Crops the scheme does not cover for flooding, because they grow in standing water. */
-const NOT_COVERED_FOR_FLOODING = ["sugarcane", "jute", "mesta"];
+const NOT_COVERED_FOR_FLOODING = ["sugarcane", "jute", "mesta", "ganna", "गन्ना", "ऊस", "जूट", "पटसन", "ताग"];
 
 /**
  * Paddy flooding was dropped from local-calamity cover in 2018 and is covered again from the
@@ -48,7 +64,7 @@ const NOT_COVERED_FOR_FLOODING = ["sugarcane", "jute", "mesta"];
  * so the warning asks the farmer to confirm with the insurer.
  * Kharif sowing starts with the monsoon, so losses from June 2026 count as Kharif 2026 or later.
  */
-const PADDY = ["paddy", "rice"];
+const PADDY = ["paddy", "rice", "dhan", "chawal", "धान", "चावल", "भात", "तांदूळ"];
 const PADDY_FLOOD_COVER_FROM = "2026-06-01";
 
 /**
@@ -129,6 +145,8 @@ interface Purchase {
   params: Record<string, unknown>;
   kind: "rain" | "satellite" | "storm";
   date?: string;
+  /** Ask this seller by id instead of the top-ranked one. */
+  sellerId?: string;
 }
 
 /** Decide what to buy for this claim, most important first. */
@@ -146,8 +164,9 @@ export function planPurchases(input: ClaimInput, today: string): Purchase[] {
       params: { location: where, date: lossDate },
       why: `To record how much rain fell at ${input.place.name} on ${formatDate(lossDate)}, the day of the damage.`,
     });
-  } else if (!bothDays) {
+  } else if (!bothDays && peril !== "hailstorm") {
     // Sellers only have finished days, so for damage today the latest record is yesterday's.
+    // Not for hail: yesterday's rain says nothing about a hailstorm today.
     const dayBefore = addDays(lossDate, -1);
     plan.push({
       kind: "rain",
@@ -175,6 +194,7 @@ export function planPurchases(input: ClaimInput, today: string): Purchase[] {
     plan.push({
       kind: "satellite",
       intent: INTENT.satellite,
+      sellerId: SATELLITE_SELLER,
       params: {
         location: where,
         question: `Was a flood, storm or other severe weather event detected near here around ${lossDate}?`,
@@ -199,6 +219,8 @@ function verdictFor(
   basis: string,
   /** The damage happened today, so the records are for earlier days only. */
   sameDay = false,
+  /** Set when a paid figure and the reference disagree: a sentence naming both. */
+  disagree?: string,
 ): { level: VerdictLevel; text: string } {
   if (rain.length === 0) {
     const none =
@@ -219,7 +241,15 @@ function verdictFor(
   if (peril === "hailstorm") {
     return {
       level: "cannot_confirm",
-      text: `Weather records do not record hail. ${basis} show ${dayLine}. Attach photos of the hail and the damaged crop; the photos are your main evidence.`,
+      text: `Weather records do not record hail. ${basis} show ${disagree ? "up to " : ""}${dayLine}.${disagree ? ` ${disagree}` : ""} Attach photos of the hail and the damaged crop; the photos are your main evidence.`,
+    };
+  }
+  if (disagree) {
+    // Two models telling different stories can't support a report on their own, and the
+    // lower figure isn't quietly preferred: both go in the notice.
+    return {
+      level: "weak",
+      text: `${basis} show up to ${dayLine}${totalLine}. ${disagree} On their own these records may not prove the damage. Attach photos of the field.`,
     };
   }
   const strong = peril === "post_harvest_rain" ? wettest.mm >= 15.6 : wettest.mm >= 64.5 || total >= 64.5;
@@ -250,7 +280,9 @@ function verdictFor(
  * two different light-rain figures tell the same story but are not a passed check.
  */
 function basisFor(checks: EvidenceCheck[]): string {
-  const used = checks.filter((c) => c.status === "agrees" || c.status === "same_source");
+  const used = checks.filter((c) => c.status === "agrees" || c.status === "same_source" || c.status === "disagrees");
+  if (used.some((c) => c.status === "disagrees")) return "The records";
+  if (used.length && used.every((c) => c.status === "same_source")) return "Paid records that couldn't be checked independently";
   if (used.some((c) => c.status === "same_source")) return "Paid records (not all could be checked independently)";
   if (!used.every((c) => c.independent)) return "Paid records checked against the free reference";
   return used.every((c) => c.agreement === "close")
@@ -293,7 +325,11 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
   };
 
   const deadline = reportingDeadline(input.lossDate, now);
-  if (deadline.passed) {
+  if (deadline.passed && deadline.mayStillBeOnTime) {
+    warnings.push(
+      `72 hours from the start of the day of the damage ended on ${deadline.label}. If the damage happened later that day, you may still be on time: send the notice now and write the exact time of the damage.`,
+    );
+  } else if (deadline.passed) {
     warnings.push(
       `The safe 72-hour deadline passed on ${deadline.label}. Send the notice now anyway, and write the exact time the damage happened.`,
     );
@@ -330,7 +366,7 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
     const sources = [...new Set(reference.filter((d) => d.rainMm !== null).map((d) => d.source))];
     note(
       sources.length
-        ? `Looked up free reference weather from ${sources.join(" and ")} for the exact field location, to check paid answers against.`
+        ? `Looked up free reference weather from ${sources.join(" and ")} at the village's coordinates, to check paid answers against.`
         : "Free reference weather has no record for these dates yet, so paid answers could not be cross-checked.",
     );
   } catch {
@@ -340,7 +376,7 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
 
   const canAfford = () => cents(spent + EXPECTED_PRICE_USD) <= cap;
 
-  async function buy(p: Purchase, sellerId?: string, secondOpinionOf?: number): Promise<EvidenceCheck> {
+  async function buy(p: Purchase, sellerId = p.sellerId, secondOpinionOf?: number): Promise<EvidenceCheck> {
     const step = checks.length + 1;
     const base = { step, why: p.why, intent: p.intent, params: p.params, secondOpinionOf };
     emit({ type: "buying", step, why: p.why, intent: p.intent, secondOpinionOf });
@@ -428,8 +464,10 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
           (independent ? "" : ` The seller didn't say where its data comes from, so this may not be an independent check.`);
       } else {
         agreement = undefined;
-        status = "contradicted";
-        summary = `${rainMm} mm of rain on ${formatDate(p.date)}${from}, but ${ref!.source} says ${referenceRainMm} mm. Left out of the notice.`;
+        status = "disagrees";
+        summary =
+          `${rainMm} mm of rain on ${formatDate(p.date)}${from}, but ${ref!.source} says ${referenceRainMm} mm. ` +
+          `The two weather models disagree, so both figures go in the notice.`;
       }
     } else if (p.kind === "storm") {
       const level = readText(answer, "risk_level");
@@ -447,8 +485,17 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
       }
     } else {
       const text = readText(answer, "summary", "brief", "findings");
-      summary = text ?? "The seller's answer had no usable summary.";
-      if (!text) status = "unreadable";
+      // Only an answer that says where it comes from is shown, always with its limit.
+      const named = Boolean(answer.source) || /eonet|nasa/i.test(text ?? "");
+      if (!text) {
+        status = "unreadable";
+        summary = "The seller's answer had no usable summary.";
+      } else if (!named) {
+        status = "unreadable";
+        summary = "The seller didn't say where this comes from, so it isn't shown.";
+      } else {
+        summary = `${text} (NASA's list covers only large events, so this is context, not evidence.)`;
+      }
     }
 
     const check: EvidenceCheck = {
@@ -467,6 +514,8 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
       signalHash: answer.signalHash,
       receiptHash: answer.receipt?.receipt_hash,
       verifyUrl: answer.signalHash ? verifyUrl(answer.signalHash) : undefined,
+      paymentTx: answer.receipt?.tx_hash,
+      paymentUrl: paymentLink(answer.receipt?.chain, answer.receipt?.tx_hash),
     };
     record(check);
     note(`Step ${step}: ${p.why} Paid ${usd(answer.costUsd)} to ${answer.sellerName}. ${summary}`);
@@ -477,6 +526,8 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
   const outOfTime: string[] = [];
   const started = Date.now();
   const hasTime = () => !deps.timeBudgetMs || Date.now() - started < deps.timeBudgetMs;
+  /** Set once a routed rain request fails: later rain records go to this seller by id. */
+  let rainFallback: string | undefined;
   for (const p of planPurchases(input, today)) {
     if (!hasTime()) {
       outOfTime.push(p.why);
@@ -486,26 +537,36 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
       skipped.push(p.why);
       continue;
     }
-    let first = await buy(p);
+    const routedRain = p.kind === "rain" && !p.sellerId;
+    let first = await buy(p, p.sellerId ?? (routedRain ? rainFallback : undefined));
 
     // A failed request (node timeout, seller down) is worth one more try. A failure after paying
-    // may have cost its cent already, and that is counted against the cap.
+    // may have cost its cent already, and that is counted against the cap. A routed rain request
+    // that failed is retried with a seller that has answered reliably, and so is the rest of the run.
     if (first.status === "failed" && hasTime() && (dryRun || canAfford())) {
-      first = await buy({
-        ...p,
-        why: first.maybeCharged
-          ? `The request in step ${first.step} failed after paying, so its cent may be lost. I tried it once more.`
-          : `The request in step ${first.step} failed and was not charged, so I tried it again.`,
-      });
+      const switchSeller = routedRain && !rainFallback;
+      if (switchSeller) rainFallback = FALLBACK_RAIN_SELLER;
+      const lead = first.maybeCharged
+        ? `The request in step ${first.step} failed after paying, so its cent may be lost.`
+        : `The request in step ${first.step} failed and was not charged.`;
+      first = await buy(
+        {
+          ...p,
+          why: switchSeller ? `${lead} I asked a seller that has answered reliably instead.` : `${lead} I tried it once more.`,
+        },
+        p.sellerId ?? (routedRain ? rainFallback : undefined),
+      );
     }
 
-    // A rain answer that is wrong or unreadable is worth a second opinion from a seller known to
-    // cover India. If that seller fails, one more is tried.
-    if (p.kind === "rain" && (first.status === "contradicted" || first.status === "unreadable")) {
+    // A rain answer that failed or has no figure is worth asking a seller known to cover India.
+    // If that seller fails, one more is tried. A figure that disagrees with NASA isn't re-asked:
+    // see RAIN_SECOND_OPINION_SELLERS.
+    if (p.kind === "rain" && (first.status === "failed" || first.status === "unreadable")) {
       const listed = await deps.telegraph.sellers(p.intent).catch(() => [] as string[]);
+      // After a failure (which may already have cost a cent, twice), try one other seller, not two.
       const candidates = RAIN_SECOND_OPINION_SELLERS.filter(
         (id) => id !== first.sellerId && (listed.length === 0 || listed.includes(id)),
-      ).slice(0, 2);
+      ).slice(0, first.status === "failed" ? 1 : 2);
       if (!candidates.length) {
         note(`No other seller known to cover India offers this check, so step ${first.step} stays out of the notice.`);
         continue;
@@ -524,7 +585,7 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
             ...p,
             why:
               i === 0
-                ? `The answer in step ${first.step} did not hold up, so I asked a different seller the same question.`
+                ? `Step ${first.step} got no usable rain figure, so I asked a different seller the same question.`
                 : `That seller failed too, so I asked another one.`,
           },
           next,
@@ -543,17 +604,32 @@ export async function gatherEvidence(input: ClaimInput, deps: AgentDeps): Promis
     note(`Ran out of time. Skipped: ${outOfTime.join(" ")}`);
   }
 
-  // The verdict rests on paid answers that held up. With none (a dry run), it rests on the free reference.
-  const accepted = checks
-    .filter(
-      (c) => (c.status === "agrees" || c.status === "same_source") && typeof c.rainMm === "number" && typeof c.params.date === "string",
-    )
-    .map((c) => ({ date: c.params.date as string, mm: c.rainMm as number }));
+  // The verdict rests on the paid answers. Where one disagrees with the reference, the higher of
+  // the two figures counts and the verdict names both. With none (a dry run), it rests on the free reference.
+  const used = checks.filter(
+    (c) =>
+      (c.status === "agrees" || c.status === "same_source" || c.status === "disagrees") &&
+      typeof c.rainMm === "number" &&
+      typeof c.params.date === "string",
+  );
+  const accepted = used.map((c) => ({
+    date: c.params.date as string,
+    mm: c.status === "disagrees" ? Math.max(c.rainMm as number, c.referenceRainMm ?? 0) : (c.rainMm as number),
+  }));
+  const disagreements = used.filter((c) => c.status === "disagrees");
+  const disagree = disagreements.length
+    ? disagreements
+        .map(
+          (c) =>
+            `For ${formatDate(c.params.date as string)}, ${c.sellerName} sold ${c.rainMm} mm and ${c.referenceSource} reads ${c.referenceRainMm} mm: the two weather models disagree, and grid models often under-read a local downpour.`,
+        )
+        .join(" ")
+    : undefined;
   const fromReference = reference
     .filter((d) => typeof d.rainMm === "number")
     .map((d) => ({ date: d.date, mm: d.rainMm as number }));
   const verdict = accepted.length
-    ? verdictFor(input.peril, accepted, basisFor(checks), input.lossDate === today)
+    ? verdictFor(input.peril, accepted, basisFor(checks), input.lossDate === today, disagree)
     : dryRun
       ? verdictFor(input.peril, fromReference, "Free reference records (nothing was bought)")
       : verdictFor(input.peril, [], "");

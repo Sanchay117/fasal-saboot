@@ -44,7 +44,7 @@ function fakeTelegraph(sellers: FakeSeller[]) {
         sellerName: `Seller ${seller.id}`,
         costUsd: 0.01,
         signalHash: `0xsignal${n}`,
-        receipt: { receipt_hash: `0xreceipt${n}` },
+        receipt: { receipt_hash: `0xreceipt${n}`, tx_hash: `0x${n.toString(16).padStart(64, "0")}`, chain: "eip155:84532" },
         source: seller.source ?? "Open-Meteo (historical archive)",
       };
       if (intent === INTENT.pastWeather) {
@@ -267,7 +267,8 @@ describe("gathering evidence", () => {
     expect(file.totalCostUsd).toBe(0.03);
     const notice = draftNotice(file, NOW);
     expect(notice.english).toContain("70 mm of rain (heavy rain");
-    expect(notice.english).toContain("0xreceipt1");
+    expect(notice.english).toContain(`payment on chain: https://sepolia.basescan.org/tx/0x${"1".padStart(64, "0")}`);
+    expect(notice.english).not.toContain("0xreceipt");
     expect(notice.hindi).toContain("भारी बारिश");
   });
 
@@ -279,7 +280,7 @@ describe("gathering evidence", () => {
     );
     expect(file.checks[0]!.status).toBe("same_source");
     expect(file.checks[0]!.summary).toContain("could not be checked independently");
-    expect(file.verdict.text).toContain("not all could be checked independently");
+    expect(file.verdict.text).toContain("couldn't be checked independently");
     const notice = draftNotice(file, NOW);
     expect(notice.english).toContain("Not independently checked");
     expect(notice.english).toContain("using Open-Meteo (historical archive)");
@@ -295,9 +296,9 @@ describe("gathering evidence", () => {
     expect(draftNotice(file, NOW).english).toContain("Matches NASA POWER (38.44 mm)");
   });
 
-  it("buys a second opinion from a seller that covers India, never one listed first by chance", async () => {
+  it("asks a seller that covers India when the first answer has no figure, never one listed first by chance", async () => {
     const { client, calls } = fakeTelegraph([
-      { id: "9002", rain: 0 },
+      { id: "9002", rain: null },
       { id: "1900999000", rain: 66 }, // listed, but only covers the US
       { id: "77031", rain: 66, source: "NASA POWER daily" },
     ]);
@@ -305,17 +306,17 @@ describe("gathering evidence", () => {
       { ...CLAIM, peril: "cloudburst" },
       { telegraph: client, reference: reference({ "2025-09-26": 68 }), now: NOW },
     );
-    expect(file.checks.map((c) => c.status)).toEqual(["contradicted", "same_source"]);
+    expect(file.checks.map((c) => c.status)).toEqual(["unreadable", "same_source"]);
     expect(calls[1]!.sellerId).toBe("77031");
     expect(file.checks[1]!.secondOpinionOf).toBe(1);
     expect(noticeEvidence(file).map((c) => c.sellerId)).toEqual(["77031"]);
-    expect(file.verdict.text).toContain("not all could be checked independently");
+    expect(file.verdict.text).toContain("couldn't be checked independently");
     expect(file.totalCostUsd).toBe(0.02);
   });
 
-  it("asks the next seller when the second opinion fails", async () => {
+  it("asks the next seller when the second one fails", async () => {
     const { client, calls } = fakeTelegraph([
-      { id: "9002", rain: 0 },
+      { id: "9002", rain: null },
       { id: "77031", rain: null, fails: true },
       { id: "64174", rain: 66 },
     ]);
@@ -324,8 +325,28 @@ describe("gathering evidence", () => {
       { telegraph: client, reference: reference({ "2025-09-26": 68 }), now: NOW },
     );
     expect(calls.map((c) => c.sellerId)).toEqual([undefined, "77031", "64174"]);
-    expect(file.checks.map((c) => c.status)).toEqual(["contradicted", "failed", "agrees"]);
+    expect(file.checks.map((c) => c.status)).toEqual(["unreadable", "failed", "agrees"]);
     expect(file.checks[2]!.why).toContain("failed too");
+  });
+
+  it("keeps both figures when a seller and NASA disagree, and doesn't let a NASA copy settle it", async () => {
+    // Mukhed, 18 Aug 2025: a cloudburst. The seller sold 87.6 mm (Open-Meteo); NASA reads 28.15 mm.
+    const { client, calls } = fakeTelegraph([
+      { id: "9002", rain: 87.6 },
+      { id: "77031", rain: 28.15, source: "NASA POWER daily" },
+    ]);
+    const file = await gatherEvidence(
+      { ...CLAIM, lossDate: "2025-08-18", peril: "cloudburst" },
+      { telegraph: client, reference: reference({ "2025-08-18": 28.15 }), now: new Date("2025-08-19T04:30:00Z") },
+    );
+    expect(calls.filter((c) => c.intent === INTENT.pastWeather).length).toBe(1);
+    expect(file.checks[0]!.status).toBe("disagrees");
+    expect(file.verdict.level).toBe("weak");
+    expect(file.verdict.text).toContain("up to 87.6 mm");
+    expect(file.verdict.text).toContain("NASA POWER reads 28.15 mm");
+    const notice = draftNotice(file, new Date("2025-08-19T04:30:00Z")).english;
+    expect(notice).toContain("87.6 mm of rain (heavy rain");
+    expect(notice).toContain("NASA POWER reads 28.15 mm for this day; the two weather models disagree");
   });
 
   it("says when to run again for damage today", async () => {
@@ -415,7 +436,7 @@ describe("gathering evidence", () => {
     expect(file.warnings.join(" ")).toContain("stopped early");
   });
 
-  it("tries a failed request once more, routed as before", async () => {
+  it("retries a failed routed rain request with a seller that has answered reliably", async () => {
     const { client, calls } = fakeTelegraph([{ id: "A", rain: 36.9 }]);
     let failures = 1;
     const flaky: TelegraphClient = {
@@ -431,7 +452,8 @@ describe("gathering evidence", () => {
     );
     expect(file.checks.map((c) => c.status)).toEqual(["failed", "agrees"]);
     expect(file.checks[1]!.why).toContain("failed and was not charged");
-    expect(calls[0]!.sellerId).toBeUndefined();
+    expect(file.checks[1]!.why).toContain("a seller that has answered reliably");
+    expect(calls[0]!.sellerId).toBe("9002");
     expect(file.totalCostUsd).toBe(0.01);
   });
 
@@ -463,12 +485,13 @@ describe("gathering evidence", () => {
       { ...CLAIM, peril: "cloudburst" },
       { telegraph: client, reference: reference({ "2025-09-26": 68 }), now: NOW },
     );
-    expect(file.checks.map((c) => c.maybeCharged)).toEqual([true, true]);
+    // The first try, one retry, and one other seller: each failed after paying.
+    expect(file.checks.map((c) => c.maybeCharged)).toEqual([true, true, true]);
     expect(file.checks[0]!.summary).toContain("may be lost");
     expect(file.checks[1]!.why).toContain("may be lost");
     expect(file.checks[1]!.why).not.toContain("not charged");
     expect(file.checks[0]!.summary).not.toContain("Nothing was charged");
-    expect(file.totalCostUsd).toBe(0.02);
+    expect(file.totalCostUsd).toBe(0.03);
   });
 
   it("warns when the window has passed and when the crop is not covered for flooding", async () => {
@@ -516,5 +539,80 @@ describe("gathering evidence", () => {
     await expect(
       gatherEvidence({ ...CLAIM, lossDate: "2025-10-01" }, { telegraph: client, reference: reference({}), now: NOW }),
     ).rejects.toThrow("future");
+  });
+});
+
+describe("fixes from the second outside review", () => {
+  it("asks the satellite seller by id, and hides an answer that names no source", async () => {
+    const { client, calls } = fakeTelegraph([
+      { id: "9002", rain: 68 },
+      { id: "302", rain: null, source: "" },
+    ]);
+    const sourceless: TelegraphClient = {
+      ...client,
+      ask: async (intent, params, opts) => {
+        const a = await client.ask(intent, params, opts);
+        return intent === INTENT.satellite ? { ...a, source: undefined, result: { summary: "The scene shows normal river levels." } } : a;
+      },
+    };
+    const file = await gatherEvidence(CLAIM, { telegraph: sourceless, reference: reference({ "2025-09-25": 60, "2025-09-26": 68 }), now: NOW });
+    expect(calls.find((c) => c.intent === INTENT.satellite)!.sellerId).toBe("9002");
+    const sat = file.checks.find((c) => c.intent === INTENT.satellite)!;
+    expect(sat.status).toBe("unreadable");
+    expect(sat.summary).not.toContain("normal river levels");
+  });
+
+  it("always shows the satellite answer's limit", async () => {
+    const { client } = fakeTelegraph([{ id: "9002", rain: 68 }]);
+    const file = await gatherEvidence(CLAIM, { telegraph: client, reference: reference({ "2025-09-25": 60, "2025-09-26": 68 }), now: NOW });
+    expect(file.checks.find((c) => c.intent === INTENT.satellite)!.summary).toContain("only large events, so this is context, not evidence");
+  });
+
+  it("buys no rain record for hail today, and keeps a dry record out of a hail notice", async () => {
+    expect(planPurchases({ ...CLAIM, peril: "hailstorm" }, "2025-09-26").map((p) => p.kind)).toEqual(["storm"]);
+    const { client } = fakeTelegraph([{ id: "A", rain: 0 }]);
+    const file = await gatherEvidence(
+      { ...CLAIM, peril: "hailstorm" },
+      { telegraph: client, reference: reference({ "2025-09-26": 0.2 }), now: NOW },
+    );
+    expect(noticeEvidence(file)).toEqual([]);
+    expect(draftNotice(file, NOW).english).toContain("Weather records: none attached");
+  });
+
+  it("says 'may still be on time' on the day after the safe deadline, and 'late' after that", async () => {
+    const { client } = fakeTelegraph([{ id: "A", rain: 70 }]);
+    const deps = (now: Date) => ({ telegraph: client, reference: reference({ "2025-09-25": 60, "2025-09-26": 68 }), now });
+    // Safe deadline: 28 Sep 2025, 11:59 PM IST. 29 Sep, 6 pm IST is less than a day after it.
+    const day3 = new Date("2025-09-29T12:30:00Z");
+    const maybe = draftNotice(await gatherEvidence(CLAIM, deps(day3)), day3);
+    expect(maybe.english).not.toContain("sent after 72 hours");
+    expect(maybe.english).toContain("you may still be on time");
+    expect(maybe.english).toContain("If more than 72 hours have passed since the damage, reason for the delay");
+    expect(maybe.hindi).toContain("अभी भी समय पर हो सकते हैं");
+    expect(maybe.marathi).toContain("अजूनही वेळेत असू शकता");
+    const later = new Date("2025-09-30T12:30:00Z");
+    const late = draftNotice(await gatherEvidence(CLAIM, deps(later)), later);
+    expect(late.english).toContain("sent after 72 hours");
+  });
+
+  it("recognises paddy and sugarcane typed in Marathi or Hindi", async () => {
+    const { client } = fakeTelegraph([{ id: "A", rain: 70 }]);
+    const deps = { telegraph: client, reference: reference({ "2025-09-25": 60, "2025-09-26": 68 }), now: NOW };
+    for (const crop of ["धान", "भात"]) {
+      expect((await gatherEvidence({ ...CLAIM, crop }, deps)).warnings.join(" ")).toContain("Flooding of paddy");
+    }
+    for (const crop of ["गन्ना", "ऊस"]) {
+      expect((await gatherEvidence({ ...CLAIM, crop }, deps)).warnings.join(" ")).toContain("not covered for sugarcane");
+    }
+  });
+
+  it("says none of the records could be checked when that's true", async () => {
+    const { client } = fakeTelegraph([{ id: "A", rain: 30, source: "Open-Meteo (historical archive)" }]);
+    const file = await gatherEvidence(
+      { ...CLAIM, peril: "post_harvest_rain" },
+      { telegraph: client, reference: reference({ "2025-09-25": 31, "2025-09-26": 30 }, "Open-Meteo"), now: NOW },
+    );
+    expect(file.verdict.text).toContain("Paid records that couldn't be checked independently");
+    expect(file.verdict.text).not.toContain("not all");
   });
 });

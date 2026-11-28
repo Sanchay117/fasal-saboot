@@ -78,7 +78,7 @@ export interface ReferenceWeather {
 export type CheckStatus =
   | "agrees" // matches an independent free reference
   | "same_source" // seller and reference use the same data, so it could not be checked independently
-  | "contradicted" // disagrees with an independent free reference, left out of the notice
+  | "disagrees" // tells a different story from an independent reference; kept, with both figures shown
   | "unreadable" // the seller's answer had no usable value
   | "informational" // nothing to compare it against
   | "failed" // the request failed
@@ -109,6 +109,9 @@ export interface EvidenceCheck {
   signalHash?: string;
   receiptHash?: string;
   verifyUrl?: string;
+  /** The on-chain payment for this answer, which anyone can look up in a block explorer. */
+  paymentTx?: string;
+  paymentUrl?: string;
   secondOpinionOf?: number;
 }
 

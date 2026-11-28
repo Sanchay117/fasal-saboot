@@ -306,7 +306,7 @@ $("claim").addEventListener("submit", (e) => {
 const BADGES = {
   agrees: (c) => (c.agreement === "both_light" ? ["Both light rain", "ok"] : [`Matches ${c.referenceSource || "reference"}`, "ok"]),
   same_source: () => ["Not independently checked", "warn"],
-  contradicted: () => ["Didn't hold up", "bad"],
+  disagrees: () => ["Sources disagree", "warn"],
   unreadable: () => ["No usable answer", "warn"],
   informational: (c) => (typeof c.rainMm === "number" ? ["No reference yet", "warn"] : ["Bought", "ok"]),
   failed: (c) => (c.maybeCharged ? ["Failed · may be charged", "bad"] : ["Failed · not charged", "bad"]),
@@ -365,7 +365,8 @@ function onCheck(c) {
   if (isRain && typeof c.referenceRainMm === "number") rows.push([esc(c.referenceSource || "reference"), `${c.referenceRainMm} mm`]);
   rows.push(["intent", esc(c.intent)]);
   if (c.costUsd) rows.push([c.maybeCharged ? "may have paid" : "paid", `$${c.costUsd.toFixed(2)} test USDC`]);
-  if (c.receiptHash) rows.push(["receipt", `<span class="receipt" title="${esc(c.receiptHash)}"></span>`]);
+  // The payment is on chain, so anyone can look it up; Telegraph's own receipt hash isn't public.
+  if (c.paymentTx && c.paymentUrl) rows.push(["payment", `<a href="${esc(c.paymentUrl)}" target="_blank" rel="noopener"><span class="receipt" title="${esc(c.paymentTx)}"></span> ↗</a>`]);
   if (c.verifyUrl) rows.push(["public record", `<a href="${esc(c.verifyUrl)}" target="_blank" rel="noopener">verify on Telegraph ↗</a>`]);
 
   const date = typeof c.params?.date === "string" ? c.params.date : null;
@@ -378,7 +379,7 @@ function onCheck(c) {
   const li = stepEl(c.step);
   li.querySelector(".badge")?.classList.add("pop");
   const r = li.querySelector(".receipt");
-  if (r) unscramble(r, short(c.receiptHash), 420);
+  if (r) unscramble(r, short(c.paymentTx), 420);
 }
 
 const VERDICT_TAGS = {
@@ -453,6 +454,11 @@ function onStart(e) {
     $("hours-label").textContent = "A past case";
     $("deadline-label").textContent = `This loss's 72-hour window closed on ${d.label}.`;
     $("deadline-sub").textContent = "The evidence below is real. For damage today, use your own village and date to see the hours left.";
+  } else if (d.passed && d.mayStillBeOnTime) {
+    $("hours").textContent = "NOW";
+    $("hours-label").textContent = "Send it now";
+    $("deadline-label").textContent = `72 hours from the start of the day ended on ${d.label}.`;
+    $("deadline-sub").textContent = "If the damage happened later that day, you may still be on time. The notice asks for the exact time of the damage.";
   } else if (d.passed) {
     $("hours").textContent = "LATE";
     $("hours-label").textContent = "72-hour window closed";
@@ -462,7 +468,7 @@ function onStart(e) {
     countUp($("hours"), d.hoursLeft);
     $("hours-label").textContent = d.hoursLeft === 1 ? "Hour left to report" : "Hours left to report";
     $("deadline-label").textContent = `Send before ${d.label}.`;
-    $("deadline-sub").textContent = "Counted from the start of the day the damage happened, so it is never late.";
+    $("deadline-sub").textContent = "Counted from the start of the day of the damage, so a notice sent before this is never late.";
   }
   $("result-kicker").textContent = e.dryRun ? "Evidence file · dry run" : "Evidence file · Base Sepolia testnet";
   $("steps-hint").textContent = e.dryRun ? "· priced, not bought" : "· each record has a public receipt";

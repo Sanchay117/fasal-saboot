@@ -15,13 +15,21 @@ export type NetworkName = "base-sepolia";
  * payment only on Base Sepolia and Solana Devnet; Ethereum Sepolia was escrow-only. There is
  * no mainnet entry on purpose: see "Mainnet readiness" in the README.
  */
-export const NETWORKS: Record<NetworkName, { caip2: `${string}:${string}`; usdc: `0x${string}`; label: string }> = {
+export const NETWORKS: Record<NetworkName, { caip2: `${string}:${string}`; usdc: `0x${string}`; label: string; explorer: string }> = {
   "base-sepolia": {
     caip2: "eip155:84532",
     usdc: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
     label: "Base Sepolia (testnet)",
+    explorer: "https://sepolia.basescan.org",
   },
 };
+
+/** A block-explorer link for a payment, from the chain id in Telegraph's receipt. */
+export function paymentLink(chain: string | undefined, tx: string | undefined): string | undefined {
+  if (!tx || !/^0x[0-9a-fA-F]{64}$/.test(tx)) return undefined;
+  const net = Object.values(NETWORKS).find((n) => n.caip2 === chain);
+  return net ? `${net.explorer}/tx/${tx}` : undefined;
+}
 
 /**
  * Circle's faucet also hands out test USDC on these networks. Telegraph does not take

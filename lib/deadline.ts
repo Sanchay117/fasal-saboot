@@ -27,6 +27,11 @@ export interface Deadline {
   /** Whole hours left, never below zero. */
   hoursLeft: number;
   passed: boolean;
+  /**
+   * The safe deadline has passed, but by less than a day. The scheme counts 72 hours from when
+   * the damage happened, which is later than the start of the day, so the farmer may still be on time.
+   */
+  mayStillBeOnTime: boolean;
   /** "18 Nov 2026, 11:59 PM IST": the last minute before the deadline, so the date can't be misread. */
   label: string;
 }
@@ -44,6 +49,7 @@ export function reportingDeadline(lossDate: string, now: Date): Deadline {
     at,
     hoursLeft: Math.max(0, Math.floor(msLeft / HOUR_MS)),
     passed: msLeft <= 0,
+    mayStillBeOnTime: msLeft <= 0 && msLeft > -24 * HOUR_MS,
     // "12:00 AM on 29 Nov" reads as "during 29 Nov"; "11:59 PM on 28 Nov" can't be misread.
     label: formatIst(new Date(at.getTime() - 60_000)),
   };

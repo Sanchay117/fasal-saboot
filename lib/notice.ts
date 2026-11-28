@@ -32,6 +32,9 @@ interface Words {
   to: string;
   subjectWithin: string;
   subjectLate: string;
+  /** The safe deadline passed less than a day ago: the farmer may still be on time. */
+  subjectMaybe: string;
+  delayIfLate: string;
   intro: (where: string) => string;
   crop: string;
   place: string;
@@ -48,14 +51,16 @@ interface Words {
   rainLine: (date: string, mm: number, category: string, seller: string, checked: string, proof: string) => string;
   matches: (source: string, mm: number) => string;
   bothLight: (source: string, mm: number) => string;
+  disagrees: (source: string, mm: number) => string;
   notChecked: string;
   seller: (name: string, source?: string) => string;
-  receipt: string;
+  payment: string;
   checkAt: string;
   request: string;
   signature: string;
   sendBefore: (when: string) => string;
   sendNow: (when: string) => string;
+  sendMaybe: (when: string) => string;
   perils: Record<Peril, string>;
   categories: Record<Category, string>;
   months: string[] | null;
@@ -65,6 +70,8 @@ const EN: Words = {
   to: `To: The crop insurance company for my area (or Krishi Rakshak helpline ${HELPLINE})`,
   subjectWithin: "Subject: Intimation of crop loss from a localized calamity under PMFBY, within 72 hours",
   subjectLate: "Subject: Intimation of crop loss from a localized calamity under PMFBY (sent after 72 hours; reason for the delay below)",
+  subjectMaybe: "Subject: Intimation of crop loss from a localized calamity under PMFBY",
+  delayIfLate: "If more than 72 hours have passed since the damage, reason for the delay",
   intro: (w) => `I, ${BLANK} (name), a farmer of ${w}, report damage to my insured crop.`,
   crop: "Crop",
   place: "Place",
@@ -81,14 +88,16 @@ const EN: Words = {
   rainLine: (d, mm, cat, s, c, p) => `- ${d}: ${mm} mm of rain (${cat} on the India Meteorological Department's scale). Seller: ${s}. ${c}. ${p}.`,
   matches: (s, mm) => `Matches ${s} (${mm} mm)`,
   bothLight: (s, mm) => `${s}: ${mm} mm; both are light rain or less`,
+  disagrees: (s, mm) => `${s} reads ${mm} mm for this day; the two weather models disagree`,
   notChecked: "Not independently checked",
   seller: (n, s) => (s ? `${n}, using ${s}` : n),
-  receipt: "receipt",
+  payment: "payment on chain",
   checkAt: "check it at",
   request: "I request a survey of my field and an assessment of the loss.",
   signature: `Date: ${BLANK}    Signature: ${BLANK}`,
   sendBefore: (w) => `Send before: ${w}. Attach photos of the damaged field.`,
   sendNow: (w) => `The safe deadline passed on ${w}. Send this now and fill in the reason for the delay. Attach photos of the damaged field.`,
+  sendMaybe: (w) => `72 hours from the start of the day of the damage ended on ${w}. If the damage happened later that day, you may still be on time. Send this now and write the exact time of the damage. Attach photos of the damaged field.`,
   perils: {
     inundation: "Inundation (flooding of the field)",
     cloudburst: "Cloudburst",
@@ -111,6 +120,8 @@ const HI: Words = {
   to: `सेवा में: मेरे क्षेत्र की फसल बीमा कंपनी (या कृषि रक्षक हेल्पलाइन ${HELPLINE})`,
   subjectWithin: "विषय: प्रधानमंत्री फसल बीमा योजना के अंतर्गत स्थानीय आपदा से फसल नुकसान की सूचना (72 घंटे के भीतर)",
   subjectLate: "विषय: प्रधानमंत्री फसल बीमा योजना के अंतर्गत स्थानीय आपदा से फसल नुकसान की सूचना (72 घंटे के बाद; देरी का कारण नीचे दिया है)",
+  subjectMaybe: "विषय: प्रधानमंत्री फसल बीमा योजना के अंतर्गत स्थानीय आपदा से फसल नुकसान की सूचना",
+  delayIfLate: "अगर नुकसान को 72 घंटे से ज़्यादा हो गए हों, तो देरी का कारण",
   intro: (w) => `मैं, ${BLANK} (नाम), ${w} का किसान, अपनी बीमित फसल को हुए नुकसान की सूचना दे रहा/रही हूँ।`,
   crop: "फसल",
   place: "स्थान",
@@ -127,14 +138,16 @@ const HI: Words = {
   rainLine: (d, mm, cat, s, c, p) => `- ${d}: ${mm} मिमी बारिश (भारत मौसम विज्ञान विभाग के पैमाने पर ${cat})। विक्रेता: ${s}। ${c}। ${p}।`,
   matches: (s, mm) => `${s} से मेल खाता है (${mm} मिमी)`,
   bothLight: (s, mm) => `${s}: ${mm} मिमी; दोनों हल्की बारिश या उससे कम`,
+  disagrees: (s, mm) => `${s} के अनुसार इस दिन ${mm} मिमी; दोनों मौसम मॉडल अलग-अलग आंकड़े देते हैं`,
   notChecked: "स्वतंत्र रूप से जाँचा नहीं गया",
   seller: (n, s) => (s ? `${n} (स्रोत: ${s})` : n),
-  receipt: "रसीद",
+  payment: "ब्लॉकचेन पर भुगतान",
   checkAt: "यहाँ जाँचें",
   request: "कृपया मेरे खेत का सर्वे कराकर नुकसान का आकलन करें।",
   signature: `दिनांक: ${BLANK}    हस्ताक्षर: ${BLANK}`,
   sendBefore: (w) => `इस समय से पहले भेजें: ${w}। खराब हुई फसल की तस्वीरें साथ लगाएँ।`,
   sendNow: (w) => `सुरक्षित समय-सीमा ${w} को निकल चुकी है। इसे अभी भेजें और देरी का कारण भरें। खराब हुई फसल की तस्वीरें साथ लगाएँ।`,
+  sendMaybe: (w) => `नुकसान वाले दिन की शुरुआत से गिने गए 72 घंटे ${w} को पूरे हुए। अगर नुकसान उस दिन बाद में हुआ था, तो आप अभी भी समय पर हो सकते हैं। इसे अभी भेजें और नुकसान का सही समय लिखें। खराब हुई फसल की तस्वीरें साथ लगाएँ।`,
   perils: {
     inundation: "जलभराव (खेत में पानी भर जाना)",
     cloudburst: "बादल फटना",
@@ -157,6 +170,8 @@ const MR: Words = {
   to: `प्रति: माझ्या भागातील पीक विमा कंपनी (किंवा कृषी रक्षक हेल्पलाइन ${HELPLINE})`,
   subjectWithin: "विषय: प्रधानमंत्री पीक विमा योजनेअंतर्गत स्थानिक आपत्तीमुळे झालेल्या पीक नुकसानीची सूचना (72 तासांच्या आत)",
   subjectLate: "विषय: प्रधानमंत्री पीक विमा योजनेअंतर्गत स्थानिक आपत्तीमुळे झालेल्या पीक नुकसानीची सूचना (72 तासांनंतर; विलंबाचे कारण खाली दिले आहे)",
+  subjectMaybe: "विषय: प्रधानमंत्री पीक विमा योजनेअंतर्गत स्थानिक आपत्तीमुळे झालेल्या पीक नुकसानीची सूचना",
+  delayIfLate: "नुकसानीला 72 तासांपेक्षा जास्त वेळ झाला असल्यास, विलंबाचे कारण",
   intro: (w) => `मी, ${BLANK} (नाव), ${w} येथील शेतकरी, माझ्या विमा संरक्षित पिकाच्या नुकसानीची सूचना देत आहे.`,
   crop: "पीक",
   place: "ठिकाण",
@@ -173,14 +188,16 @@ const MR: Words = {
   rainLine: (d, mm, cat, s, c, p) => `- ${d}: ${mm} मिमी पाऊस (भारतीय हवामान विभागाच्या मापानुसार ${cat}). विक्रेता: ${s}. ${c}. ${p}.`,
   matches: (s, mm) => `${s} शी जुळते (${mm} मिमी)`,
   bothLight: (s, mm) => `${s}: ${mm} मिमी; दोन्ही हलका पाऊस किंवा त्याहून कमी`,
+  disagrees: (s, mm) => `${s} नुसार या दिवशी ${mm} मिमी; दोन्ही हवामान मॉडेलचे आकडे वेगळे आहेत`,
   notChecked: "स्वतंत्रपणे तपासलेले नाही",
   seller: (n, s) => (s ? `${n} (स्रोत: ${s})` : n),
-  receipt: "पावती",
+  payment: "ब्लॉकचेनवरील पेमेंट",
   checkAt: "येथे तपासा",
   request: "कृपया माझ्या शेताचे सर्वेक्षण करून नुकसानीचे मूल्यांकन करावे.",
   signature: `दिनांक: ${BLANK}    स्वाक्षरी: ${BLANK}`,
   sendBefore: (w) => `या वेळेपूर्वी पाठवा: ${w}. नुकसान झालेल्या पिकाचे फोटो सोबत जोडा.`,
   sendNow: (w) => `सुरक्षित मुदत ${w} रोजी संपली. ही सूचना आत्ताच पाठवा आणि विलंबाचे कारण भरा. नुकसान झालेल्या पिकाचे फोटो सोबत जोडा.`,
+  sendMaybe: (w) => `नुकसानीच्या दिवसाच्या सुरुवातीपासून मोजलेले 72 तास ${w} रोजी पूर्ण झाले. नुकसान त्या दिवशी नंतर झाले असल्यास, तुम्ही अजूनही वेळेत असू शकता. ही सूचना आत्ताच पाठवा आणि नुकसानीची नेमकी वेळ लिहा. नुकसान झालेल्या पिकाचे फोटो सोबत जोडा.`,
   perils: {
     inundation: "पूर (शेतात पाणी साचणे)",
     cloudburst: "ढगफुटी",
@@ -201,10 +218,19 @@ const MR: Words = {
 
 const WORDS: Record<NoticeLang, Words> = { english: EN, hindi: HI, marathi: MR };
 
-/** Rain records that go in the notice: paid, cross-checked, and only when they help the farmer. */
+/**
+ * Rain records that go in the notice: paid, cross-checked, and only when they help the farmer.
+ * A record that disagrees with the reference goes in with both figures. For hail, weather records
+ * can't show the hail itself, so a record goes in only if it shows at least light rain.
+ */
 export function noticeEvidence(file: EvidenceFile): EvidenceCheck[] {
   if (file.verdict.level === "contradicts") return [];
-  return file.checks.filter((c) => (c.status === "agrees" || c.status === "same_source") && typeof c.rainMm === "number");
+  return file.checks.filter(
+    (c) =>
+      (c.status === "agrees" || c.status === "same_source" || c.status === "disagrees") &&
+      typeof c.rainMm === "number" &&
+      (file.input.peril !== "hailstorm" || Math.max(c.rainMm, c.referenceRainMm ?? 0) >= 2.5),
+  );
 }
 
 /** The crop in the reader's language, keeping what the farmer typed. */
@@ -238,11 +264,14 @@ function draftIn(lang: NoticeLang, file: EvidenceFile, now: Date): string {
   const evidence = noticeEvidence(file);
 
   const checked = (c: EvidenceCheck) => {
+    if (c.status === "disagrees" && typeof c.referenceRainMm === "number" && c.referenceSource) {
+      return w.disagrees(c.referenceSource, c.referenceRainMm);
+    }
     if (c.status !== "agrees" || typeof c.referenceRainMm !== "number" || !c.referenceSource) return w.notChecked;
     return c.agreement === "both_light" ? w.bothLight(c.referenceSource, c.referenceRainMm) : w.matches(c.referenceSource, c.referenceRainMm);
   };
   const proof = (c: EvidenceCheck) =>
-    [c.receiptHash ? `${w.receipt} ${c.receiptHash}` : null, c.verifyUrl ? `${w.checkAt}: ${c.verifyUrl}` : null].filter(Boolean).join(", ");
+    [c.verifyUrl ? `${w.checkAt}: ${c.verifyUrl}` : null, c.paymentUrl ? `${w.payment}: ${c.paymentUrl}` : null].filter(Boolean).join(", ");
 
   const evidenceLines = evidence.length
     ? [
@@ -258,7 +287,7 @@ function draftIn(lang: NoticeLang, file: EvidenceFile, now: Date): string {
   return [
     w.to,
     "",
-    deadline.passed ? w.subjectLate : w.subjectWithin,
+    !deadline.passed ? w.subjectWithin : deadline.mayStillBeOnTime ? w.subjectMaybe : w.subjectLate,
     "",
     w.intro(where),
     "",
@@ -271,7 +300,7 @@ function draftIn(lang: NoticeLang, file: EvidenceFile, now: Date): string {
     `${w.survey}: ${BLANK}`,
     `${w.area}: ${BLANK}`,
     `${w.mobile}: ${BLANK}`,
-    ...(deadline.passed ? [`${w.delayReason}: ${BLANK}`] : []),
+    ...(!deadline.passed ? [] : [`${deadline.mayStillBeOnTime ? w.delayIfLate : w.delayReason}: ${BLANK}`]),
     "",
     ...evidenceLines,
     "",
@@ -279,7 +308,7 @@ function draftIn(lang: NoticeLang, file: EvidenceFile, now: Date): string {
     "",
     w.signature,
     "",
-    deadline.passed ? w.sendNow(when) : w.sendBefore(when),
+    !deadline.passed ? w.sendBefore(when) : deadline.mayStillBeOnTime ? w.sendMaybe(when) : w.sendNow(when),
   ].join("\n");
 }
 

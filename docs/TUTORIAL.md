@@ -76,7 +76,7 @@ That source matters. The seller Telegraph routed us to uses Open-Meteo, so check
 curl -s "https://power.larc.nasa.gov/api/temporal/daily/point?parameters=PRECTOTCORR&community=AG&latitude=18.2473&longitude=76.4993&start=20250926&end=20250926&format=JSON"
 ```
 
-NASA says 38.44 mm, so the two agree. NASA publishes about 3 days late; for newer dates, Fasal Saboot says the record couldn't be checked independently instead of pretending it was. If an answer disagrees with NASA, the app asks another seller the same question (`POST /engine/v1/ask/{minerId}`). Choose those sellers by testing them: of the 30 sellers listed on this intent on 27 Nov, many cover only one country or aren't rain history, and of the 8 we tested for an Indian village, three answered.
+NASA says 38.44 mm, so the two agree. NASA publishes about 3 days late; for newer dates, Fasal Saboot says the record couldn't be checked independently instead of pretending it was. If an answer disagrees with NASA, the app keeps both figures rather than asking a seller that copies NASA to settle it. If an answer fails or has no figure, it asks another seller the same question (`POST /engine/v1/ask/{minerId}`). Choose those sellers by testing them: of the 30 sellers listed on this intent on 27 Nov, many cover only one country or aren't rain history, and of the 8 we tested for an Indian village, three answered.
 
 ## Gotchas we hit
 
